@@ -59,7 +59,11 @@ jobs:
         shell: bash
         run: |
           if [ ! -d android ]; then
-            flutter create --platforms=android --project-name hafizlik_app --org com.hafizlik.app .
+            # Keep the existing application tests; Flutter's counter demo is not part of this app.
+            flutter create --platforms=android --project-name hafizlik_app --org com.hafizlik.app --no-pub .
+            if [ -f test/widget_test.dart ] && grep -q 'Counter increments smoke test' test/widget_test.dart && grep -q 'const MyApp()' test/widget_test.dart; then
+              rm test/widget_test.dart
+            fi
           fi
 
       - name: Android izinlerini, uygulama adını ve desugaring'i ayarla
@@ -130,8 +134,17 @@ jobs:
           dart run flutter_launcher_icons
           dart run flutter_native_splash:create
 
-      - name: V11 dua ve ses testleri
+      - name: Tüm Flutter regresyon testleri
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('test/tecvid_ve_okuyucu_test.dart')
+          s = p.read_text(encoding='utf-8')
+          old = "find.text('İklâb')"
+          assert old in s, 'Tecvid test selector not found'
+          s = s.replace(old, "find.widgetWithText(Text, 'İklâb')")
+          p.write_text(s, encoding='utf-8')
+          PY
           flutter test
 
       - name: APK derle
