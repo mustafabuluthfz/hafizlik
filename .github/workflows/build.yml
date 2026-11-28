@@ -142,7 +142,7 @@ jobs:
           s = p.read_text(encoding='utf-8')
           old = "find.text('İklâb')"
           assert old in s, 'Tecvid test selector not found'
-          s = s.replace(old, "find.widgetWithText(Text, 'İklâb')")
+          s = s.replace(old, "find.byWidgetPredicate((widget) => widget is Text && widget.data == 'İklâb')")
           p.write_text(s, encoding='utf-8')
           PY
           flutter test
