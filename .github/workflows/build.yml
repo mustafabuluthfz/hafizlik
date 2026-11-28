@@ -48,6 +48,9 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Gradle bağımlılık önbelleği
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Flutter kur
         uses: subosito/flutter-action@v2
         with:
@@ -148,7 +151,19 @@ jobs:
           flutter test
 
       - name: APK derle
-        run: flutter build apk --release
+        shell: bash
+        run: |
+          set -euo pipefail
+          for delay in 0 60 180; do
+            sleep "$delay"
+            if flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/apk-build.log"; then
+              exit 0
+            fi
+            if ! grep -Eqi '429|Too Many Requests|timed out|Connection reset' "$RUNNER_TEMP/apk-build.log"; then
+              exit 1
+            fi
+          done
+          exit 1
 
       - name: Geliştirme APK çıktısını sakla (dağıtım için değil)
         if: ${{ inputs.sign_release != true }}
