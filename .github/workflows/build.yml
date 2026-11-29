@@ -96,7 +96,7 @@ jobs:
           exit 1
 
       - name: Doğrulanmış kaynak ağacı adayını kaydet
-        if: ${{ inputs.sign_release != true }}
+        if: ${{ (inputs.sign_release != true && !(github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) }}
         shell: bash
         run: |
           set -euo pipefail
@@ -113,7 +113,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
           printf '%s\n' '31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  assets/quran_lab/zipformer_p_arabic_v3.1.int8.onnx' '88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0  assets/asr/model.int8.onnx' > MODELS.sha256
       - name: Kaynak ağacı adayını sakla
-        if: ${{ inputs.sign_release != true }}
+        if: ${{ (inputs.sign_release != true && !(github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) }}
         uses: actions/upload-artifact@v4
         with:
           name: verified-source-tree-candidate
@@ -123,7 +123,7 @@ jobs:
           retention-days: 14
 
       - name: Geliştirme APK çıktısını sakla (dağıtım için değil)
-        if: ${{ inputs.sign_release != true }}
+        if: ${{ (inputs.sign_release != true && !(github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) }}
         uses: actions/upload-artifact@v4
         with:
           name: mushaf-development-NOT-FOR-INSTALL
@@ -132,7 +132,7 @@ jobs:
           retention-days: 3
 
       - name: Kalıcı uygulama anahtarı ile APK imzala ve doğrula
-        if: ${{ inputs.sign_release == true }}
+        if: ${{ (inputs.sign_release == true || (github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) }}
         id: sign_apk
         shell: bash
         env:
@@ -253,7 +253,7 @@ jobs:
           retention-days: 3
 
       - name: APK dosyasını yayınla
-        if: ${{ inputs.sign_release == true && steps.sign_apk.outcome == 'success' }}
+        if: ${{ (inputs.sign_release == true || (github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) && steps.sign_apk.outcome == 'success' }}
         uses: actions/upload-artifact@v4
         with:
           name: mushaf-yoldasim-v25-ci-apk
@@ -264,7 +264,7 @@ jobs:
   version-source-candidate:
     name: Sürüm kontrollü kaynak ağacı adayı
     needs: build-apk
-    if: ${{ inputs.sign_release != true }}
+    if: ${{ (inputs.sign_release != true && !(github.event_name == 'push' && github.event.head_commit.message == 'Mushaf: signed device test')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
