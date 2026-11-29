@@ -1,0 +1,9 @@
+Kur’an ses tanıma modeli: Abdou/quran-asr-small
+Geliştirici: Abdou / Abdeladim Fadheli
+Adres: https://huggingface.co/Abdou/quran-asr-small
+Lisans: MIT (yanındaki LICENSE.txt dosyası)
+Model adı: model.int8.onnx
+SHA-256: 88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0
+Çalışma zamanı: sherpa-onnx, Apache-2.0
+Adres: https://github.com/k2-fsa/sherpa-onnx
+Diğer eğitim verileri kendi lisans şartlarına tabidir.
