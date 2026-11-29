@@ -197,6 +197,7 @@ p.write_text(t)
 p = Path('lib/ders/fonem_ders_ekrani.dart')
 t = p.read_text()
 t = t.replace('button: kind != null,', 'button: kind != null || _belirsiz.contains((v, w)),')
+t = t.replace("label: '$word, ${_durumAdi(kind)}',", "label: '$word, ${_belirsiz.contains((v, w)) ? \'Belirsiz eşleşme\' : _durumAdi(kind)}',")
 t = t.replace('onTap: kind == null ? null :', 'onTap: kind == null && !_belirsiz.contains((v, w)) ? null :')
 t = t.replace('    if (kind == null) return;\n    final key = _range!.keyOfVerse(v);', '''    if (kind == null) {
       if (_belirsiz.contains((v, w))) {
@@ -227,6 +228,8 @@ void main() {
   test('İlgisiz ünsüz kesin hata olarak atanmaz', () {
     expect(fonemKelimeUyumlu('بسم', 'ق'), isFalse);
     expect(fonemKelimeUyumlu('بسم', 'ب'), isTrue);
+    expect(fonemKelimeUyumlu('إياك', 'ك'), isTrue);
+    expect(fonemKelimeUyumlu('بسم', 'ص'), isFalse);
   });
 }
 """.strip() + '\n')
