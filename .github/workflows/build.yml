@@ -165,6 +165,32 @@ jobs:
           done
           exit 1
 
+      - name: Doğrulanmış kaynak ağacı adayını kaydet
+        if: ${{ inputs.sign_release != true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/source-tree"
+          for p in lib test tools android_overlay assets licenses pubspec.yaml pubspec.lock android; do
+            if [ -e "$p" ]; then
+              rsync -a --exclude='*.onnx' --exclude='.gradle' --exclude='local.properties' --exclude='build' --exclude='*.jks' --exclude='*.keystore' "$p" "$RUNNER_TEMP/source-tree/"
+            fi
+          done
+          cd "$RUNNER_TEMP/source-tree"
+          find . -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/source-tree.sha256"
+          sha256sum -c "$RUNNER_TEMP/source-tree.sha256"
+          cp "$RUNNER_TEMP/source-tree.sha256" SOURCE.sha256
+          printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
+          printf '%s\n' '31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  assets/quran_lab/zipformer_p_arabic_v3.1.int8.onnx' '88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0  assets/asr/model.int8.onnx' > MODELS.sha256
+      - name: Kaynak ağacı adayını sakla
+        if: ${{ inputs.sign_release != true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-source-tree-candidate
+          path: ${{ runner.temp }}/source-tree/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Geliştirme APK çıktısını sakla (dağıtım için değil)
         if: ${{ inputs.sign_release != true }}
         uses: actions/upload-artifact@v4
