@@ -329,3 +329,43 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 14
+
+  version-source-candidate:
+    name: Sürüm kontrollü kaynak ağacı adayı
+    needs: build-apk
+    if: ${{ inputs.sign_release != true }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-source-tree-candidate
+          path: ${{ runner.temp }}/source-tree
+      - name: Kaynak bütünlüğünü doğrula ve ayrı dala kaydet
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/source-tree"
+          sha256sum -c SOURCE.sha256
+          test "$(cat SOURCE_COMMIT)" = "$GITHUB_SHA"
+          test -f pubspec.yaml
+          test -d lib
+          test -d test
+          test -d licenses
+          test -f MODELS.sha256
+          if find . -type f \( -name '*.jks' -o -name '*.keystore' -o -name '*.onnx' -o -name 'local.properties' \) | grep -q .; then
+            echo 'Unexpected private or model file'
+            exit 1
+          fi
+          cd "$GITHUB_WORKSPACE"
+          branch="source-candidate-${GITHUB_SHA:0:12}"
+          git switch -c "$branch"
+          mkdir -p unified_source
+          cp -a "$RUNNER_TEMP/source-tree/." unified_source/
+          git add -f unified_source
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Snapshot tested unified source from $GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$branch"
