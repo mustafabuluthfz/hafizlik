@@ -173,7 +173,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/source-tree"
           for p in lib test tools android_overlay assets licenses pubspec.yaml pubspec.lock android; do
             if [ -e "$p" ]; then
-              rsync -a --exclude='*.onnx' --exclude='.gradle' --exclude='local.properties' --exclude='build' --exclude='*.jks' --exclude='*.keystore' "$p" "$RUNNER_TEMP/source-tree/"
+              rsync -a --exclude='*.onnx' --exclude='.*' --exclude='.gradle' --exclude='local.properties' --exclude='build' --exclude='*.jks' --exclude='*.keystore' "$p" "$RUNNER_TEMP/source-tree/"
             fi
           done
           cd "$RUNNER_TEMP/source-tree"
@@ -187,6 +187,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: verified-source-tree-candidate
+          include-hidden-files: false
           path: ${{ runner.temp }}/source-tree/
           if-no-files-found: error
           retention-days: 14
