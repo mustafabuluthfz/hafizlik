@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/kok" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:gravity="top"
+    android:background="#142C38" android:padding="16dp">
+    <TextView android:id="@+id/sonraki_ad" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="NAMAZ VAKİTLERİ" android:textColor="#FFEBD9A4" android:textStyle="bold" android:textSize="11sp" android:maxLines="1"/>
+    <TextView android:id="@+id/sonraki_saat" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="--:--" android:textColor="#FFFFFFFF" android:textStyle="bold" android:textSize="36sp" />
+    <TextView android:id="@+id/satirlar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="5dp" android:textColor="#FFE8F3EF" android:textSize="14sp"
+        android:maxLines="6" android:ellipsize="end" />
+    <Chronometer android:id="@+id/geri_sayim" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFEBD9A4" android:textSize="14sp" android:singleLine="true" />
+</LinearLayout>
