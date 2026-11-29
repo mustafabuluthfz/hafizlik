@@ -23,11 +23,22 @@ jobs:
       - name: Kaynak kodlarını indir
         uses: actions/checkout@v4
 
-      - name: Proje dosyalarını hazırla ve uyumluluk düzeltmelerini uygula
+      - name: Sürüm kontrollü kaynak ağacından projeyi hazırla
         shell: bash
         run: |
-          bash -n release_sources/prepare_legacy.sh
-          bash release_sources/prepare_legacy.sh
+          set -euo pipefail
+          git fetch origin source-candidate-6dc67c61d6d5
+          git archive FETCH_HEAD unified_source | tar -x
+          (cd unified_source && sha256sum -c SOURCE.sha256)
+          for p in lib test tools android_overlay assets licenses android; do
+            rm -rf "$p"
+            cp -a "unified_source/$p" "$p"
+          done
+          cp unified_source/pubspec.yaml unified_source/pubspec.lock .
+          mkdir -p assets/asr assets/quran_lab
+          curl --fail --location --retry 5 -o assets/asr/model.int8.onnx https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx
+          curl --fail --location --retry 5 -o assets/quran_lab/zipformer_p_arabic_v3.1.int8.onnx https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx
+          sha256sum -c unified_source/MODELS.sha256
 
       - name: Güncel birleştirilmiş kaynakları inceleme için sakla
         uses: actions/upload-artifact@v4
@@ -58,77 +69,6 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Android platform dosyalarını oluştur
-        shell: bash
-        run: |
-          if [ ! -d android ]; then
-            # Keep the existing application tests; Flutter's counter demo is not part of this app.
-            flutter create --platforms=android --project-name hafizlik_app --org com.hafizlik.app --no-pub .
-            if [ -f test/widget_test.dart ] && grep -q 'Counter increments smoke test' test/widget_test.dart && grep -q 'const MyApp()' test/widget_test.dart; then
-              rm test/widget_test.dart
-            fi
-          fi
-
-      - name: Android izinlerini, uygulama adını ve desugaring'i ayarla
-        shell: bash
-        run: |
-          python3 <<'PY'
-          from pathlib import Path
-          import re
-
-          DESUGAR = 'com.android.tools:desugar_jdk_libs:2.0.4'
-
-          manifest = Path('android/app/src/main/AndroidManifest.xml')
-          if not manifest.exists():
-              raise SystemExit('AndroidManifest.xml bulunamadı')
-          content = manifest.read_text(encoding='utf-8')
-          for p in ['INTERNET', 'RECORD_AUDIO', 'ACCESS_COARSE_LOCATION',
-                    'ACCESS_FINE_LOCATION', 'POST_NOTIFICATIONS']:
-              tag = f'<uses-permission android:name="android.permission.{p}" />'
-              if tag not in content:
-                  content = re.sub(r'(<manifest\b[^>]*>)', r'\1\n    ' + tag, content, count=1)
-          content = re.sub(r'android:label="[^"]*"', 'android:label="Mushaf Yoldaşım"', content, count=1)
-          if '<queries>' not in content:
-              content = content.replace('</manifest>',
-                  '    <queries>\n        <intent>\n'
-                  '            <action android:name="android.speech.RecognitionService" />\n'
-                  '        </intent>\n    </queries>\n</manifest>')
-          manifest.write_text(content, encoding='utf-8')
-
-          groovy = Path('android/app/build.gradle')
-          kts = Path('android/app/build.gradle.kts')
-          if groovy.exists():
-              t = groovy.read_text(encoding='utf-8')
-              if 'compileOptions {' not in t:
-                  t = t.replace('android {', 'android {\n    compileOptions {\n        coreLibraryDesugaringEnabled true\n    }', 1)
-              elif 'coreLibraryDesugaringEnabled' not in t:
-                  t = t.replace('compileOptions {', 'compileOptions {\n        coreLibraryDesugaringEnabled true', 1)
-              if 'coreLibraryDesugaring "' not in t:
-                  if re.search(r'^dependencies\s*\{', t, re.M):
-                      t = re.sub(r'^dependencies\s*\{', 'dependencies {\n    coreLibraryDesugaring "' + DESUGAR + '"', t, count=1, flags=re.M)
-                  else:
-                      t += '\ndependencies {\n    coreLibraryDesugaring "' + DESUGAR + '"\n}\n'
-              groovy.write_text(t, encoding='utf-8')
-          elif kts.exists():
-              t = kts.read_text(encoding='utf-8')
-              if 'compileOptions {' not in t:
-                  t = t.replace('android {', 'android {\n    compileOptions {\n        isCoreLibraryDesugaringEnabled = true\n    }', 1)
-              elif 'isCoreLibraryDesugaringEnabled' not in t:
-                  t = t.replace('compileOptions {', 'compileOptions {\n        isCoreLibraryDesugaringEnabled = true', 1)
-              if 'coreLibraryDesugaring(' not in t:
-                  if re.search(r'^dependencies\s*\{', t, re.M):
-                      t = re.sub(r'^dependencies\s*\{', 'dependencies {\n    coreLibraryDesugaring("' + DESUGAR + '")', t, count=1, flags=re.M)
-                  else:
-                      t += '\ndependencies {\n    coreLibraryDesugaring("' + DESUGAR + '")\n}\n'
-              kts.write_text(t, encoding='utf-8')
-          else:
-              raise SystemExit('android/app Gradle dosyası bulunamadı')
-          print('Android ayarları tamam.')
-          PY
-
-      - name: Namaz vakitleri widget'ını Android projesine ekle
-        run: python3 tools/android_overlay.py
-
       - name: Flutter paketlerini indir
         run: flutter pub get
 
@@ -138,17 +78,7 @@ jobs:
           dart run flutter_native_splash:create
 
       - name: Tüm Flutter regresyon testleri
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('test/tecvid_ve_okuyucu_test.dart')
-          s = p.read_text(encoding='utf-8')
-          old = "find.text('İklâb')"
-          assert old in s, 'Tecvid test selector not found'
-          s = s.replace(old, "find.byWidgetPredicate((widget) => widget is Text && widget.data == 'İklâb')")
-          p.write_text(s, encoding='utf-8')
-          PY
-          flutter test
+        run: flutter test
 
       - name: APK derle
         shell: bash
