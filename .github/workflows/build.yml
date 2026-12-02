@@ -296,8 +296,10 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           branch="source-candidate-${GITHUB_SHA:0:12}"
           git switch -c "$branch"
+          rm -rf unified_source
           mkdir -p unified_source
           cp -a "$RUNNER_TEMP/source-tree/." unified_source/
+          (cd unified_source && sha256sum -c SOURCE.sha256)
           git add -f unified_source
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
