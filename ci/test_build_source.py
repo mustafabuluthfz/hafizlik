@@ -21,5 +21,14 @@ class BuildSourceTest(unittest.TestCase):
         self.assertLess(copy, verify)
         self.assertLess(verify, stage)
 
+    def test_snapshot_rerun_checks_existing_branch_without_force(self):
+        workflow = pathlib.Path('.github/workflows/build.yml').read_text()
+        candidate = workflow.split('version-source-candidate:', 1)[1]
+        self.assertIn('git ls-remote --exit-code --heads origin "$branch"', candidate)
+        self.assertIn('git diff --exit-code FETCH_HEAD HEAD -- unified_source', candidate)
+        self.assertNotIn('git push --force', candidate)
+        self.assertLess(candidate.index('git diff --exit-code FETCH_HEAD HEAD -- unified_source'),
+                        candidate.index('git push origin "HEAD:refs/heads/$branch"'))
+
 if __name__ == '__main__':
     unittest.main()
