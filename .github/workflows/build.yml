@@ -304,4 +304,10 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m "Snapshot tested unified source from $GITHUB_SHA"
-          git push origin "HEAD:refs/heads/$branch"
+          # Re-running the same commit must not fail on an existing snapshot branch.
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch origin "$branch"
+            git diff --exit-code FETCH_HEAD HEAD -- unified_source
+          else
+            git push origin "HEAD:refs/heads/$branch"
+          fi
