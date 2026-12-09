@@ -30,5 +30,14 @@ class BuildSourceTest(unittest.TestCase):
         self.assertLess(candidate.index('git diff --exit-code FETCH_HEAD HEAD -- unified_source'),
                         candidate.index('git push origin "HEAD:refs/heads/$branch"'))
 
+    def test_model_downloads_are_checked_before_flutter(self):
+        workflow = pathlib.Path('.github/workflows/build.yml').read_text()
+        self.assertLess(workflow.index('sha256sum -c unified_source/MODELS.sha256'),
+                        workflow.index('flutter pub get'))
+        self.assertLess(workflow.index('flutter test'),
+                        workflow.index('flutter build apk --release'))
+        self.assertLess(workflow.index('flutter build apk --release'),
+                        workflow.index('"$APKSIGNER" sign'))
+
 if __name__ == '__main__':
     unittest.main()
