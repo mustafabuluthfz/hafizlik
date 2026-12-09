@@ -23,6 +23,9 @@ jobs:
       - name: Kaynak kodlarını indir
         uses: actions/checkout@v4
 
+      - name: Kaynak ve imzalama politikası testi
+        run: python3 ci/test_build_source.py
+
       - name: Sürüm kontrollü kaynak ağacından projeyi hazırla
         shell: bash
         run: |
@@ -53,8 +56,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: Kaynak ve imzalama politikası testi
-        run: python3 ci/test_build_source.py
 
       - name: Java 17 kur
         uses: actions/setup-java@v4
