@@ -39,5 +39,19 @@ class BuildSourceTest(unittest.TestCase):
         self.assertLess(workflow.index('flutter build apk --release'),
                         workflow.index('"$APKSIGNER" sign'))
 
+    def test_permanent_signing_requires_source_bound_real_tests(self):
+        workflow = pathlib.Path('.github/workflows/build.yml').read_text()
+        gate = workflow.split('name: Gerçek cihaz ve ses testi onayını doğrula', 1)[1].split('name: Kalıcı uygulama anahtarı', 1)[0]
+        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.sign_release == true", gate)
+        self.assertIn('sha256sum unified_source/SOURCE.sha256', gate)
+        self.assertIn('source_manifest_sha256=$SOURCE_DIGEST', gate)
+        self.assertIn("grep -Fx 'real_device_test=passed'", gate)
+        self.assertIn("grep -Fx 'real_audio_test=passed'", gate)
+        self.assertIn('set -euo pipefail', gate)
+        self.assertLess(workflow.index('flutter build apk --release'),
+                        workflow.index('name: Gerçek cihaz ve ses testi onayını doğrula'))
+        self.assertLess(workflow.index('name: Gerçek cihaz ve ses testi onayını doğrula'),
+                        workflow.index('"$APKSIGNER" sign'))
+
 if __name__ == '__main__':
     unittest.main()
