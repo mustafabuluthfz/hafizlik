@@ -135,6 +135,17 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Gerçek cihaz ve ses testi onayını doğrula
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.sign_release == true) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f ci/release-validation.txt
+          SOURCE_DIGEST="$(sha256sum unified_source/SOURCE.sha256 | cut -d ' ' -f 1)"
+          grep -Fx "source_manifest_sha256=$SOURCE_DIGEST" ci/release-validation.txt
+          grep -Fx 'real_device_test=passed' ci/release-validation.txt
+          grep -Fx 'real_audio_test=passed' ci/release-validation.txt
+
       - name: Kalıcı uygulama anahtarı ile APK imzala ve doğrula
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.sign_release == true) }}
         id: sign_apk
