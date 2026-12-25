@@ -83,7 +83,13 @@ jobs:
         if: always()
         working-directory: proje/build/ekranlar
         run: |
-          for f in *.png; do echo "IMG $f $(convert "$f" -resize 390x -quality 60 webp:- | base64 -w0)"; done
+          pip install -q pillow
+          python3 -c "
+          import glob,io,base64
+          from PIL import Image
+          for f in sorted(glob.glob('*.png')):
+              g=Image.open(f).convert('RGB').resize((390,844),Image.LANCZOS);b=io.BytesIO();g.save(b,'WEBP',quality=70);print('IMG',f,base64.b64encode(b.getvalue()).decode())
+          "
 
       # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
       - name: Test imza anahtarı
