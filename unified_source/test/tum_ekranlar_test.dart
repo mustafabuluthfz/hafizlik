@@ -115,6 +115,11 @@ void main() {
         m.setMockMethodCallHandler(
             MethodChannel('com.ryanheise.just_audio.methods.$id'),
             (_) async => <String, dynamic>{});
+        for (final k in ['events', 'data']) {
+          m.setMockStreamHandler(
+              EventChannel('com.ryanheise.just_audio.$k.$id'),
+              MockStreamHandler.inline(onListen: (_, __) {}));
+        }
       }
       return <String, dynamic>{};
     });
