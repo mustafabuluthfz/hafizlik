@@ -79,6 +79,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Önizleme (geçici)
+        if: always()
+        working-directory: proje/build/ekranlar
+        run: |
+          for f in *.png; do echo "IMG $f $(convert "$f" -resize 390x -quality 60 webp:- | base64 -w0)"; done
+
       # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
       - name: Test imza anahtarı
         uses: actions/cache@v4

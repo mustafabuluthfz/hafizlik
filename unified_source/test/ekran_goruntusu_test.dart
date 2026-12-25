@@ -94,7 +94,18 @@ void main() {
       ),
     ));
     for (var i = 0; i < 6; i++) {
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)));
       await t.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Yüklenmiş verinin gerçek zamanlı geri dönüşlerini bekler.
+  Future<void> bekle(WidgetTester t) async {
+    for (var i = 0; i < 5; i++) {
+      await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)));
+      await t.pump(const Duration(milliseconds: 60));
     }
   }
 
@@ -137,8 +148,7 @@ void main() {
       await cek(t, 'ders_1_hazirlik$ek');
 
       await t.tap(find.text('Okumaya başla'));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 100));
+      await bekle(t);
       expect(find.text('Dersi bitir'), findsOneWidget);
       motor.duyur(200);
       for (var i = 0; i < 25; i++) {
@@ -151,9 +161,8 @@ void main() {
       await cek(t, 'ders_2_dinleme$ek');
 
       await t.tap(find.text('Dersi bitir'));
-      for (var i = 0; i < 10; i++) {
-        await t.pump(const Duration(milliseconds: 100));
-      }
+      await bekle(t);
+      await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Tekrar oku'), findsOneWidget);
       await cek(t, 'ders_3_sonuc$ek');
       await t.drag(find.byType(ListView).first, const Offset(0, -2600));
