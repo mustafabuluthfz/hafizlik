@@ -53,5 +53,13 @@ class BuildSourceTest(unittest.TestCase):
         self.assertLess(workflow.index('name: Gerçek cihaz ve ses testi onayını doğrula'),
                         workflow.index('"$APKSIGNER" sign'))
 
+    def test_no_non_commercial_speech_model(self):
+        # Quran-Lab modeli ücret ve reklamı yasaklar; geri eklenmesin.
+        for f in ('.github/workflows/build.yml', '.github/workflows/gelistirme.yml',
+                  'unified_source/MODELS.sha256', 'unified_source/pubspec.yaml'):
+            self.assertNotIn('zipformer_p', pathlib.Path(f).read_text())
+            self.assertNotIn('quran_lab', pathlib.Path(f).read_text())
+        self.assertFalse(pathlib.Path('unified_source/assets/quran_lab').exists())
+
 if __name__ == '__main__':
     unittest.main()

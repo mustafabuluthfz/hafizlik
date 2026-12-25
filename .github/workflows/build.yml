@@ -38,9 +38,8 @@ jobs:
             cp -a "unified_source/$p" "$p"
           done
           cp unified_source/pubspec.yaml unified_source/pubspec.lock .
-          mkdir -p assets/asr assets/quran_lab
+          mkdir -p assets/asr
           curl --fail --location --retry 5 -o assets/asr/model.int8.onnx https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx
-          curl --fail --location --retry 5 -o assets/quran_lab/zipformer_p_arabic_v3.1.int8.onnx https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx
           sha256sum -c unified_source/MODELS.sha256
 
       - name: Güncel birleştirilmiş kaynakları inceleme için sakla
@@ -115,7 +114,7 @@ jobs:
           sha256sum -c "$RUNNER_TEMP/source-tree.sha256"
           cp "$RUNNER_TEMP/source-tree.sha256" SOURCE.sha256
           printf '%s\n' "$GITHUB_SHA" > SOURCE_COMMIT
-          printf '%s\n' '31755836528da336a6192121cd7bc82cb41752dddb65566fd000b89c8686da6b  assets/quran_lab/zipformer_p_arabic_v3.1.int8.onnx' '88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0  assets/asr/model.int8.onnx' > MODELS.sha256
+          printf '%s\n' '88f9df290d57b8890275d79187b77515aeeb12626a42bc76cbd0f8bfcaff00f0  assets/asr/model.int8.onnx' > MODELS.sha256
       - name: Kaynak ağacı adayını sakla
         if: ${{ inputs.sign_release != true }}
         uses: actions/upload-artifact@v4

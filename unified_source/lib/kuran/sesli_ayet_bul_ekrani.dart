@@ -4,7 +4,6 @@ import 'dart:isolate';
 import 'package:flutter/material.dart';
 
 import '../bulmaca/sureler.dart';
-import '../ders/fonem_motoru/core/services/tasmee_reference_store.dart';
 import '../ders/takip/tilavet_motoru.dart';
 import '../hafizlik/quran_veri.dart';
 import '../ortak/mushaf.dart';
@@ -37,7 +36,7 @@ class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _motor.sesGeldi = (s) => _sesleAra(s.birimler.join());
+    _motor.sesGeldi = (s) => _sesleAra(s.harfler.join());
     _motor.hata = (h) {
       if (mounted) setState(() => _mesaj = h);
     };
@@ -66,10 +65,7 @@ class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
     });
     try {
       if (_dizin == null) {
-        final depo = TasmeeReferenceStore.instance;
-        await depo.load();
-        final fonemler = depo.reference!.fonemler;
-        _dizin = await _dizinKur(fonemler);
+        _dizin = await _dizinKur(await QuranVeri.tumAyetler());
       }
       await _motor.basla();
       if (!mounted) return;
@@ -87,8 +83,8 @@ class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
     }
   }
 
-  static Future<AyetDizini> _dizinKur(Map<String, String> f) =>
-      Isolate.run(() => AyetDizini.kur(f));
+  static Future<AyetDizini> _dizinKur(List<Ayet> a) =>
+      Isolate.run(() => AyetDizini.kur(a));
 
   Future<void> _sesleAra(String duyulan) async {
     final adaylar = _dizin?.bul(duyulan) ?? const [];
@@ -114,7 +110,7 @@ class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
     });
     try {
       final s = await _motor.bitir();
-      await _sesleAra(s.birimler.join());
+      await _sesleAra(s.harfler.join());
       if (mounted) {
         setState(() => _mesaj = _sonuclar.isEmpty
             ? 'Ayet bulunamadı. Biraz daha uzun ve yakından okuyun.'

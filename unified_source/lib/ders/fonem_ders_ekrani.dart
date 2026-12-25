@@ -14,10 +14,8 @@ import '../ortak/ilerleme_depo.dart';
 import '../ortak/mushaf.dart';
 import '../ortak/tema.dart';
 import 'ders_ekrani.dart';
-import 'fonem_motoru/core/services/tasmee_reference_store.dart';
-import 'fonem_motoru/engine/quran_reference.dart';
-import 'fonem_motoru/engine/quran_units.dart';
 import 'takip/ders_kaydi.dart';
+import 'takip/ders_metni.dart';
 import 'takip/tilavet_hizalayici.dart';
 import 'takip/tilavet_motoru.dart';
 
@@ -50,7 +48,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
   bool _tamamlandi = false;
   List<DersKaydi> _gecmis = [];
 
-  QuranReferenceRange? _range;
+  DersMetni? _metin;
   TilavetHizalayici? _hizalayici;
   TakipDurumu? _durum;
   Timer? _sayac;
@@ -128,7 +126,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
   void _hazirDuruma() {
     _asama = _Asama.hazir;
     _durum = null;
-    _range = null;
+    _metin = null;
     _hizalayici = null;
     _hata = null;
   }
@@ -153,15 +151,9 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
       _asama = _Asama.aciliyor;
     });
     try {
-      final depo = TasmeeReferenceStore.instance;
-      await depo.load();
-      final range = depo.buildRange([
-        for (final a in _ayetler.sublist(_ilk, _son + 1))
-          (suraIdx: a.sure, ayaIdx: a.numara),
-      ]);
-      if (range == null) throw StateError('Ayet ses bilgisi bulunamadı.');
-      _range = range;
-      _hizalayici = TilavetHizalayici(range: range, lexicon: depo.lexicon!);
+      final metin = DersMetni.kur(_ayetler.sublist(_ilk, _son + 1));
+      _metin = metin;
+      _hizalayici = TilavetHizalayici(metin);
       _durum = _hizalayici!.degerlendir();
       final motor = _motoruKur();
       await motor.basla();
@@ -202,22 +194,11 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
     }
   }
 
-  void _besle(DuyulanSesler s) {
-    final h = _hizalayici;
-    final sozluk = TasmeeReferenceStore.instance.lexicon?.bySymbol;
-    if (h == null || sozluk == null) return;
-    // Model çıktısı yalnızca sona ekleme yapar.
-    for (var i = h.okunanBirim; i < s.birimler.length; i++) {
-      final u = sozluk[s.birimler[i]];
-      h.ekle(u ?? QuranUnit.parse(s.birimler[i], -1));
-    }
-  }
-
   void _sesGeldi(DuyulanSesler s) {
     if (!mounted || _asama != _Asama.dinliyor) return;
-    _besle(s);
+    _hizalayici!.guncelle(s.harfler);
     _sonBirim = DateTime.now();
-    setState(() => _durum = _hizalayici!.degerlendir());
+    setState(() => _durum = _hizalayici!.degerlendir(canli: true));
   }
 
   Future<void> _bitir({String? neden}) async {
@@ -227,13 +208,13 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
     try {
       final sesler = await _motor!.bitir();
       if (!mounted) return;
-      _besle(sesler);
-      final d = _hizalayici!.degerlendir(zamanlar: sesler.zamanlar);
+      _hizalayici!.guncelle(sesler.harfler);
+      final d = _hizalayici!.degerlendir();
       HapticFeedback.mediumImpact();
       if (d.okunan == 0) {
         setState(() {
           _hazirDuruma();
-          _hata = sesler.birimler.isEmpty
+          _hata = sesler.harfler.isEmpty
               ? 'Hiç okuma duyulmadı. Telefonu ağzınıza yaklaştırıp tekrar deneyin.'
               : 'Okuduğunuz yer seçilen ayetlerle eşleşmedi. '
                   'Sayfa $_sayfa seçili; doğru sayfada olduğunuzu kontrol edin.';
@@ -339,12 +320,12 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
 
   /// Hatalı ilk ve son ayet arasını yeni ders olarak seçer.
   void _hatalariCalis() {
-    final d = _durum, r = _range;
-    if (d == null || r == null) return;
+    final d = _durum, m = _metin;
+    if (d == null || m == null) return;
     var ilk = -1, son = -1;
     for (var i = 0; i < d.kelimeler.length; i++) {
       if (d.kelimeler[i].durum == KelimeSonucu.dogru) continue;
-      final v = r.wordSpans[i].verseIdx;
+      final v = m.kelimeler[i].ayet;
       if (ilk < 0) ilk = v;
       son = v;
     }
@@ -552,6 +533,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
         const SizedBox(height: 16),
         Text(
           'Eûzü-besmele ile başlayabilir, takılınca geri dönüp tekrar edebilirsiniz. '
+          'Kelime ve harfler kontrol edilir; hareke ve tecvid ölçülmez. '
           'Ses telefonunuzdan çıkmaz. Sonuç yardımcı bir değerlendirmedir, '
           'hocanızın dinlemesinin yerini tutmaz.',
           style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -647,7 +629,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-            child: _RenkliSayfa(range: _range!, durum: d, canli: true),
+            child: _RenkliSayfa(metin: _metin!, durum: d, canli: true),
           ),
         ),
       ]);
@@ -691,10 +673,9 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
   }
 
   String _kelimeler(int ilk, int son) {
-    final r = _range!;
+    final k = _metin!.kelimeler;
     return [
-      for (var i = ilk; i <= son && i < r.wordSpans.length; i++)
-        r.verses[r.wordSpans[i].verseIdx].uthmaniWords[r.wordSpans[i].wordIdx],
+      for (var i = ilk; i <= son && i < k.length; i++) k[i].metin,
     ].join(' ');
   }
 
@@ -704,7 +685,6 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
     final t = Theme.of(context).textTheme;
     final cs = Theme.of(context).colorScheme;
     final d = _durum!;
-    final r = _range!;
     final kalan = d.say(KelimeSonucu.bekliyor);
     final hatalar = [
       for (var i = 0; i < d.kelimeler.length; i++)
@@ -791,7 +771,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
         Text('Ayrıntı için renkli kelimeye dokunun.',
             style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
         const SizedBox(height: 8),
-        _RenkliSayfa(range: r, durum: d, dokunuldu: _kelimeAyrintisi),
+        _RenkliSayfa(metin: _metin!, durum: d, dokunuldu: _kelimeAyrintisi),
         if (hatalar.isNotEmpty) ...[
           const SizedBox(height: 24),
           Row(children: [
@@ -828,14 +808,14 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
   }
 
   String _yer(int i) {
-    final k = _range!.keyOfVerse(_range!.wordSpans[i].verseIdx);
-    return '${sureler[k.suraIdx - 1].trAd}, ${k.ayaIdx}. ayet';
+    final a = _metin!.ayetler[_metin!.kelimeler[i].ayet];
+    return '${sureler[a.sure - 1].trAd}, ${a.numara}. ayet';
   }
 
   String _kisaAciklama(int i) {
     final k = _durum!.kelimeler[i];
-    final f = k.farklar.where((f) => f.tur == k.durum);
-    return '${_yer(i)} · ${f.isEmpty ? _ad(k.durum) : f.first.aciklama}';
+    return '${_yer(i)} · '
+        '${k.farklar.isEmpty ? _ad(k.durum) : k.farklar.first.aciklama}';
   }
 
   void _kelimeAyrintisi(int i) {
@@ -871,7 +851,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                 for (final f in k.farklar)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(_simge(f.tur), color: _renk(c, f.tur)),
+                    leading: Icon(_simge(k.durum), color: _renk(c, k.durum)),
                     title: Text(f.aciklama),
                     subtitle: Text([
                       if (f.beklenen.isNotEmpty) 'Beklenen: ${f.beklenen}',
@@ -883,7 +863,8 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                         'Otomatik değerlendirme yanılabilir. Emin olmak için '
-                        'kelimeyi tekrar okuyun veya hocanıza sorun.',
+                        'kelimeyi tekrar okuyun veya hocanıza sorun. '
+                        'Hareke ve tecvid ölçülmez.',
                         style: t.bodySmall),
                   ),
               ],
@@ -898,8 +879,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
 String _ad(KelimeSonucu s) => switch (s) {
       KelimeSonucu.dogru => 'Doğru',
       KelimeSonucu.harf => 'Harf farkı',
-      KelimeSonucu.hareke => 'Hareke farkı',
-      KelimeSonucu.tecvid => 'Tecvid farkı',
+      KelimeSonucu.supheli => 'Kontrol edin',
       KelimeSonucu.atlandi => 'Duyulmadı',
       KelimeSonucu.bekliyor => 'Okunmadı',
     };
@@ -907,8 +887,7 @@ String _ad(KelimeSonucu s) => switch (s) {
 IconData _simge(KelimeSonucu s) => switch (s) {
       KelimeSonucu.dogru => Icons.check_circle_rounded,
       KelimeSonucu.harf => Icons.cancel_rounded,
-      KelimeSonucu.hareke => Icons.change_circle_rounded,
-      KelimeSonucu.tecvid => Icons.graphic_eq_rounded,
+      KelimeSonucu.supheli => Icons.error_rounded,
       KelimeSonucu.atlandi => Icons.help_rounded,
       KelimeSonucu.bekliyor => Icons.circle_outlined,
     };
@@ -920,10 +899,8 @@ Color _renk(BuildContext context, KelimeSonucu s) {
       koyu ? const Color(0xFF6FD39B) : const Color(0xFF1B7F4B),
     KelimeSonucu.harf =>
       koyu ? const Color(0xFFFF9A91) : const Color(0xFFC0352B),
-    KelimeSonucu.hareke =>
+    KelimeSonucu.supheli =>
       koyu ? const Color(0xFFFFB871) : const Color(0xFFB45309),
-    KelimeSonucu.tecvid =>
-      koyu ? const Color(0xFFCDB0FF) : const Color(0xFF7446B8),
     KelimeSonucu.atlandi =>
       koyu ? const Color(0xFF9FB4C7) : const Color(0xFF55697B),
     KelimeSonucu.bekliyor => Theme.of(context).colorScheme.onSurface,
@@ -932,13 +909,13 @@ Color _renk(BuildContext context, KelimeSonucu s) {
 
 /// Kelimeleri sonuç renkleriyle gösteren sayfa.
 class _RenkliSayfa extends StatelessWidget {
-  final QuranReferenceRange range;
+  final DersMetni metin;
   final TakipDurumu durum;
   final bool canli;
   final void Function(int)? dokunuldu;
 
   const _RenkliSayfa(
-      {required this.range,
+      {required this.metin,
       required this.durum,
       this.canli = false,
       this.dokunuldu});
@@ -947,8 +924,8 @@ class _RenkliSayfa extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final ayetler = <int, List<int>>{};
-    for (var i = 0; i < range.wordSpans.length; i++) {
-      (ayetler[range.wordSpans[i].verseIdx] ??= []).add(i);
+    for (var i = 0; i < metin.kelimeler.length; i++) {
+      (ayetler[metin.kelimeler[i].ayet] ??= []).add(i);
     }
     return Card(
       child: Padding(
@@ -971,7 +948,7 @@ class _RenkliSayfa extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         child: Text(
-                          '﴿${arapcaRakam(range.keyOfVerse(e.key).ayaIdx)}﴾',
+                          '﴿${arapcaRakam(metin.ayetler[e.key].numara)}﴾',
                           textDirection: TextDirection.rtl,
                           style: TextStyle(
                               fontFamily: kMushafFontu,
@@ -991,13 +968,12 @@ class _RenkliSayfa extends StatelessWidget {
 
   Widget _kelime(BuildContext context, int i, double boyut) {
     final s = durum.kelimeler[i].durum;
-    final span = range.wordSpans[i];
-    final metin = range.verses[span.verseIdx].uthmaniWords[span.wordIdx];
+    final yazi = metin.kelimeler[i].metin;
     final renk = _renk(context, s);
     final belirgin = s != KelimeSonucu.bekliyor && s != KelimeSonucu.dogru;
     final siradaki = canli && i == durum.konum + 1;
     return Semantics(
-      label: '$metin, ${_ad(s)}',
+      label: '$yazi, ${_ad(s)}',
       button: dokunuldu != null,
       excludeSemantics: true,
       child: InkWell(
@@ -1015,7 +991,7 @@ class _RenkliSayfa extends StatelessWidget {
                     : null,
             borderRadius: BorderRadius.circular(8),
           ),
-          child: Text(metin,
+          child: Text(yazi,
               textDirection: TextDirection.rtl,
               style: TextStyle(
                   fontFamily: kMushafFontu,

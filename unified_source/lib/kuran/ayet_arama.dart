@@ -1,29 +1,8 @@
 import 'dart:math' as math;
 
+import '../ders/takip/ders_metni.dart';
 import '../hafizlik/quran_veri.dart';
 import '../ortak/mushaf.dart';
-
-/// Fonem yazımını aramaya uygun hâle getirir: hareke, uzatma ve şedde
-/// farkları atılır, yalnızca harflerin sırası kalır.
-String fonemSadelestir(String s) {
-  final b = StringBuffer();
-  var onceki = '';
-  for (final r in s.runes) {
-    var c = String.fromCharCode(r);
-    if (_atilan.contains(c)) continue;
-    if (c == 'ں' || c == '۾') c = 'ن';
-    if (c == 'ٲ') c = 'ا';
-    if (c == onceki) continue;
-    b.write(c);
-    onceki = c;
-  }
-  return b.toString();
-}
-
-const _atilan = {
-  ' ', 'ـ', 'ڇ', //
-  '\u064e', '\u064f', '\u0650', '\u06ea', '\u06dc', '\u0619',
-};
 
 class AyetAdayi {
   final int sure;
@@ -45,22 +24,21 @@ class AyetDizini {
   static Set<String> _bol(String s) =>
       {for (var i = 0; i + _n <= s.length; i++) s.substring(i, i + _n)};
 
-  /// [fonemler]: "sure:ayet" → fonem yazımı.
-  factory AyetDizini.kur(Map<String, String> fonemler) {
+  factory AyetDizini.kur(List<Ayet> ayetler) {
     final anahtar = <String>[];
     final parca = <String, List<int>>{};
-    fonemler.forEach((k, v) {
+    for (final a in ayetler) {
       final no = anahtar.length;
-      anahtar.add(k);
-      for (final p in _bol(fonemSadelestir(v))) {
+      anahtar.add('${a.sure}:${a.numara}');
+      for (final p in _bol(sadeHarfler(a.metin))) {
         (parca[p] ??= []).add(no);
       }
-    });
+    }
     return AyetDizini._(anahtar, parca);
   }
 
   List<AyetAdayi> bul(String duyulan, {int enCok = 5}) {
-    final parcalar = _bol(fonemSadelestir(duyulan));
+    final parcalar = _bol(sadeHarfler(duyulan));
     if (parcalar.length < 3) return const [];
     final puan = <int, double>{};
     final adet = <int, int>{};

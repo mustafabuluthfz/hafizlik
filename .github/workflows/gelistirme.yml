@@ -38,10 +38,8 @@ jobs:
           mkdir -p modeller proje
           indir() { test -f "modeller/$1" || curl --fail --location --retry 5 -o "modeller/$1" "$2"; }
           indir model.int8.onnx https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx
-          indir zipformer_p_arabic_v3.1.int8.onnx https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx
           cp -a unified_source/. proje/
           cp modeller/model.int8.onnx proje/assets/asr/
-          cp modeller/zipformer_p_arabic_v3.1.int8.onnx proje/assets/quran_lab/
           (cd proje && sha256sum -c MODELS.sha256)
 
       - uses: actions/setup-java@v4

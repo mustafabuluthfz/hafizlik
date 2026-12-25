@@ -1,21 +1,17 @@
 import 'dart:typed_data';
 
-import '../fonem_motoru/engine/madd_timing.dart';
-import '../fonem_motoru/engine/phoneme_aligner.dart';
-import '../fonem_motoru/engine/quran_reference.dart';
-import '../fonem_motoru/engine/quran_units.dart';
+import 'ders_metni.dart';
 
 /// Bir kelimenin ders sonucundaki durumu.
-enum KelimeSonucu { bekliyor, dogru, hareke, tecvid, harf, atlandi }
+enum KelimeSonucu { bekliyor, dogru, supheli, harf, atlandi }
 
-/// Bir kelimede algılanan tek bir ses farkı.
+/// Bir kelimede algılanan tek bir harf farkı.
 class SesFarki {
-  final KelimeSonucu tur;
   final String beklenen;
   final String algilanan;
   final String aciklama;
 
-  const SesFarki(this.tur, this.beklenen, this.algilanan, this.aciklama);
+  const SesFarki(this.beklenen, this.algilanan, this.aciklama);
 }
 
 class KelimeDegerlendirmesi {
@@ -25,11 +21,11 @@ class KelimeDegerlendirmesi {
   const KelimeDegerlendirmesi(this.durum, [this.farklar = const []]);
 }
 
-/// Hizalamanın o anki tam görüntüsü. Kelimeler `range.wordSpans` sırasındadır.
+/// Hizalamanın o anki tam görüntüsü. Kelimeler [DersMetni] sırasındadır.
 class TakipDurumu {
   final List<KelimeDegerlendirmesi> kelimeler;
 
-  /// Okuyucunun bulunduğu kelime (wordSpans indeksi) veya -1.
+  /// Okuyucunun bulunduğu kelime veya -1.
   final int konum;
 
   const TakipDurumu(this.kelimeler, this.konum);
@@ -47,20 +43,20 @@ class TakipDurumu {
       kelimeler.last.durum != KelimeSonucu.bekliyor &&
       kelimeler.last.durum != KelimeSonucu.atlandi;
 
-  /// 0-100. Harf/hareke farkı tam, tecvid farkı yarım puan düşürür.
+  /// 0-100. Şüpheli kelime yarım puan alır.
   int get puan => toplam == 0
       ? 0
       : (100 *
-              (say(KelimeSonucu.dogru) + say(KelimeSonucu.tecvid) * .5) /
+              (say(KelimeSonucu.dogru) + say(KelimeSonucu.supheli) * .5) /
               toplam)
           .round();
 
-  /// Usta bir okuyucuda bile model 100 kelimede 1-2 yanılır. Bu nedenle ders,
-  /// kusursuz değil büyük ölçüde doğru okununca tamamlanır.
+  /// Model usta bir okuyucuda bile bazen yanılır. Bu nedenle ders, kusursuz
+  /// değil büyük ölçüde doğru okununca tamamlanır.
   bool get gecti =>
       toplam > 0 &&
       okunan >= toplam - _pay(.05) &&
-      say(KelimeSonucu.harf) + say(KelimeSonucu.hareke) <= _pay(.08);
+      say(KelimeSonucu.harf) <= _pay(.08);
 
   int _pay(double oran) {
     final n = (toplam * oran).floor();
@@ -68,92 +64,96 @@ class TakipDurumu {
   }
 }
 
-/// Okunan sesleri sayfaya oturtan artımlı (Viterbi) hizalayıcı.
+/// Okunan harfleri sayfaya oturtan artımlı (Viterbi) hizalayıcı.
 ///
 /// Gerçek bir derste okuyucu eûzü-besmeleyle başlar, takılır, geri dönüp
 /// tekrar eder, bazen kelime atlar. Bunların her biri burada açıkça
 /// modellenir; tek bir erken yanlış karar bütün dersi bozamaz, çünkü en iyi
 /// yol her yeni sesle birlikte baştan sona yeniden seçilir.
 class TilavetHizalayici {
-  TilavetHizalayici({required this.range, required QuranUnitLexicon lexicon}) {
-    _kur(lexicon);
+  TilavetHizalayici(this.metin) {
+    _kur();
   }
 
-  static const _istiaze = 'ءَعُۥۥذُبِللَااهِمِنَششَيطَاانِررَجِۦۦم';
-  static const _besmele = 'بِسمِللَااهِررَحمَاانِررَحِۦۦم';
+  static const _istiaze = 'اعوذباللهمنالشيطنالرجيم';
+  static const _besmele = 'بسماللهالرحمنالرحيم';
   static const _geriDonus = 2.5;
   static const _ileriAtlama = 4.0;
   static const _ortadanBaslama = 1.5;
   static const _sonsuz = 1e9;
 
+  /// Kulağa yakın geldiği için modelin de karıştırabildiği harfler.
+  static const _yakinlar = [
+    'سصثزش', 'تطد', 'طق', 'هح', 'ذزظض', 'قكغ', 'ءعا', //
+    'دضج', 'غخ', 'خح', 'منب', 'وي', 'فث',
+  ];
+
   static const _bas = 0, _fazla = 1, _eksik = 2, _eslesme = 3;
   static const _sicrama = 4, _bedava = 5;
 
-  final QuranReferenceRange range;
+  final DersMetni metin;
 
-  final List<QuranUnit> _birim = [];
+  final List<String> _birim = [];
 
-  /// Birimin wordSpans indeksi; eûzü/besmele için -1.
+  /// Birimin kelime sırası; eûzü/besmele için -1.
   final List<int> _kelime = [];
-
-  /// Birimin `range.units` indeksi; eûzü/besmele için -1.
-  final List<int> _asil = [];
   final List<int> _kelimeBasi = [];
   late final Int32List _bedavaBas;
 
-  late Float64List _maliyet;
+  // Son sesler yeni bilgiyle düzelebildiği için bütün sütunlar saklanır.
+  final List<Float64List> _maliyet = [];
   final List<Uint8List> _iz = [];
   final List<int> _sicramaKaynagi = [];
-  final List<QuranUnit> _okunan = [];
+  final List<String> _okunan = [];
 
-  int get okunanBirim => _okunan.length;
+  static bool yakinMi(String a, String b) =>
+      _yakinlar.any((g) => g.contains(a) && g.contains(b));
 
-  void _kur(QuranUnitLexicon lexicon) {
+  void _kur() {
     final bedava = <int, int>{};
-    void istegeBagli(String fonem) {
-      final bas = _birim.length;
-      for (final u in lexicon.segment(fonem)) {
-        _birim.add(u);
-        _kelime.add(-1);
-        _asil.add(-1);
+    void harfler(String s, int kelime) {
+      for (var i = 0; i < s.length; i++) {
+        _birim.add(s[i]);
+        _kelime.add(kelime);
       }
-      if (_birim.length > bas) bedava[_birim.length] = bas;
+    }
+
+    void istegeBagli(String s) {
+      final bas = _birim.length;
+      harfler(s, -1);
+      bedava[_birim.length] = bas;
     }
 
     istegeBagli(_istiaze);
     var oncekiAyet = -1;
-    for (var i = 0; i < range.units.length; i++) {
-      final v = range.unitVerseIdx[i];
-      if (v != oncekiAyet) {
-        final k = range.keyOfVerse(v);
-        final fatihaBasi = k.suraIdx == 1 && k.ayaIdx == 1;
+    for (var i = 0; i < metin.kelimeler.length; i++) {
+      final k = metin.kelimeler[i];
+      if (k.ayet != oncekiAyet) {
+        final a = metin.ayetler[k.ayet];
+        final fatihaBasi = a.sure == 1 && a.numara == 1;
         // Tevbe besmelesizdir; Fatiha'nın besmelesi zaten ilk ayettir.
         if (!fatihaBasi &&
-            (v == 0 || (k.ayaIdx == 1 && k.suraIdx != 9))) {
+            (k.ayet == 0 || (a.numara == 1 && a.sure != 9))) {
           istegeBagli(_besmele);
         }
-        oncekiAyet = v;
+        oncekiAyet = k.ayet;
       }
-      final s = range.spanIndexAt(i);
-      if (s >= 0 && range.wordSpans[s].startUnit == i) {
-        _kelimeBasi.add(_birim.length);
-      }
-      _birim.add(range.units[i]);
-      _kelime.add(s);
-      _asil.add(i);
+      _kelimeBasi.add(_birim.length);
+      harfler(k.harfler, i);
     }
 
     final n = _birim.length;
     _bedavaBas = Int32List(n + 1)..fillRange(0, n + 1, -1);
     bedava.forEach((son, bas) => _bedavaBas[son] = bas);
 
-    _maliyet = Float64List(n + 1)..fillRange(0, n + 1, _sonsuz);
+    final d = Float64List(n + 1)..fillRange(0, n + 1, _sonsuz);
     final iz = Uint8List(n + 1);
     for (final b in _kelimeBasi) {
-      _maliyet[b] = _ortadanBaslama;
+      d[b] = _ortadanBaslama;
     }
-    _maliyet[0] = 0;
-    _yay(_maliyet, iz);
+    d[0] = 0;
+    _yay(d, iz);
+    _maliyet.add(d);
     _iz.add(iz);
     _sicramaKaynagi.add(0);
   }
@@ -174,24 +174,38 @@ class TilavetHizalayici {
     }
   }
 
-  void ekle(QuranUnit p) {
-    final eski = _maliyet;
+  /// Duyulanların güncel tamamını verir. Değişmeyen baş taraf yeniden
+  /// hesaplanmaz; model son kelimeleri düzelttiyse yalnız orası yenilenir.
+  void guncelle(List<String> harfler) {
+    var ortak = 0;
+    while (ortak < harfler.length &&
+        ortak < _okunan.length &&
+        harfler[ortak] == _okunan[ortak]) {
+      ortak++;
+    }
+    _okunan.length = ortak;
+    _maliyet.length = ortak + 1;
+    _iz.length = ortak + 1;
+    _sicramaKaynagi.length = ortak + 1;
+    for (var i = ortak; i < harfler.length; i++) {
+      _ekle(harfler[i]);
+    }
+  }
+
+  void _ekle(String p) {
+    final eski = _maliyet.last;
     final n = _birim.length;
     final d = Float64List(n + 1);
     final iz = Uint8List(n + 1);
-    final fazlaBedeli = p.isNoiseInsert ? .3 : 1.0;
-    d[0] = eski[0] + fazlaBedeli * .6;
+    d[0] = eski[0] + .6;
     iz[0] = _fazla;
+    final bedel = <String, double>{};
     var enIyi = 0;
     for (var i = 1; i <= n; i++) {
       final r = _birim[i - 1];
       final c = eski[i - 1] +
-          (r.symbol == p.symbol
-              ? 0
-              : r.letter == p.letter
-                  ? .2
-                  : 1);
-      final f = eski[i] + fazlaBedeli;
+          (r == p ? 0 : bedel[r] ??= yakinMi(r, p) ? .6 : 1);
+      final f = eski[i] + 1;
       if (c <= f) {
         d[i] = c;
         iz[i] = _eslesme;
@@ -210,23 +224,19 @@ class TilavetHizalayici {
       }
     }
     _yay(d, iz);
-    _maliyet = d;
+    _maliyet.add(d);
     _iz.add(iz);
     _sicramaKaynagi.add(enIyi);
     _okunan.add(p);
   }
 
-  int _enIyiSon() {
-    var e = 0;
-    for (var i = 1; i < _maliyet.length; i++) {
-      if (_maliyet[i] < _maliyet[e]) e = i;
-    }
-    return e;
-  }
-
   /// En iyi yol: (tür, birim, okunan) baştan sona sırayla.
   List<(int, int, int)> _yol() {
-    var i = _enIyiSon();
+    final son = _maliyet.last;
+    var i = 0;
+    for (var k = 1; k < son.length; k++) {
+      if (son[k] < son[i]) i = k;
+    }
     var j = _okunan.length;
     final yol = <(int, int, int)>[];
     while (true) {
@@ -253,11 +263,11 @@ class TilavetHizalayici {
     return yol.reversed.toList(growable: false);
   }
 
-  /// Güncel değerlendirme. [zamanlar] verilirse uzun medlerin süresi de
-  /// (okuyucunun kendi hızına göre) kontrol edilir.
-  TakipDurumu degerlendir({List<double> zamanlar = const []}) {
-    final spanlar = range.wordSpans;
-    final enIyi = List<_Okuyus?>.filled(spanlar.length, null);
+  /// Güncel değerlendirme. [canli] iken henüz söylenmekte olan son kelimeye
+  /// hüküm verilmez.
+  TakipDurumu degerlendir({bool canli = false}) {
+    final kelimeler = metin.kelimeler;
+    final enIyi = List<_Okuyus?>.filled(kelimeler.length, null);
     _Okuyus? acik;
     var konum = -1;
 
@@ -265,9 +275,9 @@ class TilavetHizalayici {
       final o = acik;
       acik = null;
       if (o == null) return;
-      final s = spanlar[o.kelime];
       // Kelimenin yarısı bile duyulmadıysa "okundu" sayma.
-      if (o.eslesen * 2 < s.endUnit - s.startUnit + 1) return;
+      if (o.eslesen * 2 < kelimeler[o.kelime].harfler.length) return;
+      if (canli && o.sonOkunan >= _okunan.length - 4) o.farklar.clear();
       konum = o.kelime;
       final onceki = enIyi[o.kelime];
       // Talebe takılıp düzelttiyse en iyi okuyuşu esas alınır.
@@ -281,12 +291,8 @@ class TilavetHizalayici {
       }
       if (tur == _fazla) {
         final o = acik;
-        if (o != null &&
-            i < _kelime.length &&
-            _kelime[i] == o.kelime &&
-            !_okunan[j].isNoiseInsert) {
-          o.farklar.add(SesFarki(
-              KelimeSonucu.harf, '', _okunan[j].symbol, 'Fazladan ses'));
+        if (o != null && i < _kelime.length && _kelime[i] == o.kelime) {
+          o.farklar.add(SesFarki('', _okunan[j], 'Fazladan harf duyuldu'));
         }
         continue;
       }
@@ -297,27 +303,22 @@ class TilavetHizalayici {
       }
       if (acik == null || acik!.kelime != k) {
         kapat();
-        acik = _Okuyus(k);
+        acik = _Okuyus(k, kelimeler[k].harfler.length);
       }
       final o = acik!;
-      final ref = _birim[i];
       if (tur == _eksik) {
-        o.farklar.add(_eksikFarki(ref));
+        o.farklar.add(SesFarki(_birim[i], '', 'Bu harf duyulmadı'));
         continue;
       }
-      final p = _okunan[j];
-      if (ref.letter == p.letter) {
+      o.sonOkunan = j;
+      if (_birim[i] == _okunan[j]) {
         o.eslesen++;
-        o.ciftler.add((_asil[i], j));
+      } else {
+        o.farklar
+            .add(SesFarki(_birim[i], _okunan[j], 'Farklı harf duyuldu'));
       }
-      final fark = _fark(ref, p);
-      if (fark != null) o.farklar.add(fark);
     }
     kapat();
-
-    if (zamanlar.length == _okunan.length && zamanlar.isNotEmpty) {
-      _medSureleri(enIyi, zamanlar);
-    }
 
     var ilk = -1, son = -1;
     for (var k = 0; k < enIyi.length; k++) {
@@ -335,93 +336,27 @@ class TilavetHizalayici {
               : KelimeSonucu.bekliyor),
     ], konum);
   }
-
-  void _medSureleri(List<_Okuyus?> okuyuslar, List<double> zamanlar) {
-    final ops = <UnitAlignOp>[
-      for (final o in okuyuslar)
-        if (o != null)
-          for (final (r, p) in o.ciftler)
-            UnitAlignOp(type: 'match', refIdx: r, predIdx: p),
-    ];
-    final hukumler = judgeMaddTimings(
-      ops: ops,
-      refUnits: range.units,
-      predCount: _okunan.length,
-      predTimestamps: zamanlar,
-      totalDurationSec: zamanlar.last,
-    );
-    for (final h in hukumler) {
-      if (h.ok) continue;
-      final o = okuyuslar[range.spanIndexAt(h.refIdx)];
-      if (o == null || o.farklar.any((f) => f.tur == KelimeSonucu.tecvid)) {
-        continue;
-      }
-      o.farklar.add(SesFarki(KelimeSonucu.tecvid,
-          range.units[h.refIdx].symbol, _okunan[h.predIdx].symbol,
-          'Uzatma (med) kısa kalmış olabilir'));
-    }
-  }
-
-  static SesFarki _eksikFarki(QuranUnit r) {
-    final tecvidli =
-        r.isMadd || r.isShadda || r.qalqalah || r.ghunna || r.ikhfaa;
-    return SesFarki(tecvidli ? KelimeSonucu.tecvid : KelimeSonucu.harf,
-        r.symbol, '', r.isMadd ? 'Uzatma duyulmadı' : 'Bu ses duyulmadı');
-  }
-
-  static SesFarki? _fark(QuranUnit r, QuranUnit p) {
-    if (r.letter != p.letter) {
-      return SesFarki(
-          KelimeSonucu.harf, r.symbol, p.symbol, 'Farklı harf duyuldu');
-    }
-    if (r.symbol == p.symbol) return null;
-    if (r.isMadd && p.isMadd) {
-      final g = r.maddLength!, a = p.maddLength!;
-      // Dört ve üzeri medlerde kısa okuyuş vechi meşrudur.
-      if (g >= 4 ? (a >= 2 && a <= g + 2) : a == g) return null;
-      return SesFarki(KelimeSonucu.tecvid, r.symbol, p.symbol,
-          a < g ? 'Uzatma kısa' : 'Uzatma fazla');
-    }
-    final kurallar = <String>[
-      if (r.isMadd != p.isMadd) 'Uzatma (med)',
-      if (r.isShadda != p.isShadda) 'Şedde',
-      if (r.qalqalah != p.qalqalah) 'Kalkale',
-      if (r.ghunna != p.ghunna) 'Gunne',
-      if (r.ikhfaa != p.ikhfaa) 'İhfâ',
-    ];
-    if (kurallar.isNotEmpty) {
-      return SesFarki(KelimeSonucu.tecvid, r.symbol, p.symbol,
-          '${kurallar.join(', ')} farkı');
-    }
-    return SesFarki(KelimeSonucu.hareke, r.symbol, p.symbol,
-        'Beklenen ${harekeAdi(r.symbol)}, duyulan ${harekeAdi(p.symbol)}');
-  }
-}
-
-String harekeAdi(String s) {
-  if (s.contains('\u064e')) return 'üstün';
-  if (s.contains('\u0650')) return 'esre';
-  if (s.contains('\u064f')) return 'ötre';
-  return 'sükûn';
 }
 
 class _Okuyus {
-  _Okuyus(this.kelime);
+  _Okuyus(this.kelime, this.uzunluk);
   final int kelime;
+  final int uzunluk;
   int eslesen = 0;
+  int sonOkunan = -1;
   final List<SesFarki> farklar = [];
-  final List<(int, int)> ciftler = [];
 
   int get kalite => eslesen - farklar.length * 2;
 
+  /// Tek ve küçük bir fark modelin yanılması da olabilir; "yanlış" denmez,
+  /// kontrol edilmesi istenir.
   KelimeSonucu get durum {
-    for (final t in const [
-      KelimeSonucu.harf,
-      KelimeSonucu.hareke,
-      KelimeSonucu.tecvid
-    ]) {
-      if (farklar.any((f) => f.tur == t)) return t;
-    }
-    return KelimeSonucu.dogru;
+    if (farklar.isEmpty) return KelimeSonucu.dogru;
+    if (farklar.length > 1) return KelimeSonucu.harf;
+    final f = farklar.single;
+    final kucuk = f.beklenen.isEmpty || f.algilanan.isEmpty
+        ? uzunluk >= 4
+        : TilavetHizalayici.yakinMi(f.beklenen, f.algilanan);
+    return kucuk ? KelimeSonucu.supheli : KelimeSonucu.harf;
   }
 }

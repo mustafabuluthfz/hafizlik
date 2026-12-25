@@ -7,7 +7,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hafizlik_app/ders/fonem_ders_ekrani.dart';
-import 'package:hafizlik_app/ders/fonem_motoru/core/services/tasmee_reference_store.dart';
 import 'package:hafizlik_app/ders/takip/tilavet_motoru.dart';
 import 'package:hafizlik_app/hafizlik/quran_veri.dart';
 import 'package:hafizlik_app/kuran/sesli_ayet_bul_ekrani.dart';
@@ -27,8 +26,7 @@ class _SahteMotor extends TilavetMotoru {
   @override
   Future<void> kapat() async {}
 
-  void duyur(int n) => sesGeldi!(
-      DuyulanSesler(tum.birimler.sublist(0, n), tum.zamanlar.sublist(0, n)));
+  void duyur(int n) => sesGeldi!(DuyulanSesler(tum.harfler.sublist(0, n)));
 }
 
 Future<void> _font(String aile, List<String> yollar) async {
@@ -83,7 +81,6 @@ void main() {
     });
     await t.runAsync(() async {
       await QuranVeri.sayfa(1);
-      await TasmeeReferenceStore.instance.load();
     });
     await t.pumpWidget(RepaintBoundary(
       key: kok,
@@ -134,14 +131,14 @@ void main() {
     testWidgets('Ders baştan sona dinlenir$ek', (t) async {
       final v = jsonDecode(File('test/veri/ders_562.json').readAsStringSync())
           as Map<String, dynamic>;
-      final b = [for (final s in v['birimler'] as List) '$s'];
-      // Sonucu renkli görmek için birkaç ses bilerek bozulur.
-      b[150] = 'قَ';
-      b[260] = b[260].contains('\u064e') ? 'لِ' : 'لَ';
-      b.replaceRange(330, 350, List.filled(20, 'ؙ'));
-      final motor = _SahteMotor(DuyulanSesler(b, [
-        for (final z in v['zamanlar'] as List) (z as num).toDouble(),
-      ]));
+      final b = '${v['harfler']}'.split('');
+      // Sonucu renkli görmek için birkaç harf bilerek bozulur.
+      b[150] = 'ق';
+      b[151] = 'ق';
+      b[260] = b[260] == 'ل' ? 'ن' : 'ل';
+      b.removeAt(300);
+      b.removeRange(330, 352);
+      final motor = _SahteMotor(DuyulanSesler(b));
       await ac(t, FonemDersEkrani(ilkSayfa: 562, motorKur: () => motor),
           koyu: koyu);
       expect(find.text('Okumaya başla'), findsOneWidget);

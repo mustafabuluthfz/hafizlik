@@ -9,20 +9,20 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
-import '../fonem_motoru/engine/quran_units.dart';
+import 'canli_tanima.dart';
 
-/// Modelin o ana kadar duyduğu seslerin tamamı ve başlangıç saniyeleri.
+/// Modelin o ana kadar duyduğu harflerin tamamı. Son kelimeler, okuma
+/// sürdükçe düzelebilir.
 class DuyulanSesler {
-  final List<String> birimler;
-  final List<double> zamanlar;
-  const DuyulanSesler(this.birimler, this.zamanlar);
+  final List<String> harfler;
+  const DuyulanSesler(this.harfler);
 }
 
 class MikrofonIzniYok implements Exception {
   const MikrofonIzniYok();
 }
 
-/// Mikrofonu dinler ve Kur'an fonem modelini ayrı bir isolate'te çalıştırır.
+/// Mikrofonu dinler ve Kur'an ses modelini ayrı bir isolate'te çalıştırır.
 ///
 /// Model arayüzle aynı iş parçacığında çalışırsa ekran takılır, ses birikir
 /// ve ders bitirilirken bekleyen son kelimeler kaybolur. Burada her ses
@@ -32,8 +32,7 @@ class TilavetMotoru {
   TilavetMotoru({this.sesKaynagi});
   final Stream<Uint8List> Function()? sesKaynagi;
 
-  static const modelAdi = 'zipformer_p_arabic_v3.1.int8.onnx';
-  static const _modelBoyutu = 72705392;
+  static const _modelBoyutu = 36081762;
   static const _hiz = 16000;
 
   /// Yeni ses duyulduğunda (yalnız değişiklik olunca) çağrılır.
@@ -62,10 +61,16 @@ class TilavetMotoru {
     () async {
       try {
         final dir = await getApplicationSupportDirectory();
+        final klasor = await Directory('${dir.path}/quran_asr_small')
+            .create(recursive: true);
+        // Önceki sürümün artık kullanılmayan 70 MB'lık modeli yer kaplamasın.
+        final eski = File('${dir.path}/zipformer_p_arabic_v3.1.int8.onnx');
+        if (await eski.exists()) await eski.delete();
         final model = await _varliktanKopyala(
-            'assets/quran_lab/$modelAdi', '${dir.path}/$modelAdi', _modelBoyutu);
+            'assets/asr/model.int8.onnx', '${klasor.path}/model.int8.onnx',
+            _modelBoyutu);
         final sozluk = await _varliktanKopyala(
-            'assets/quran_lab/tokens.txt', '${dir.path}/zipformer_tokens.txt');
+            'assets/asr/tokens.txt', '${klasor.path}/tokens.txt');
         if (_kapandi) return;
         final alici = _alici = ReceivePort();
         alici.listen(_mesaj);
@@ -137,8 +142,8 @@ class TilavetMotoru {
     }
   }
 
-  static DuyulanSesler _oku(List<dynamic> m) => DuyulanSesler(
-      (m[1] as List).cast<String>(), (m[2] as List).cast<double>());
+  static DuyulanSesler _oku(List<dynamic> m) =>
+      DuyulanSesler((m[1] as List).cast<String>());
 
   Future<void> basla() async {
     if (_dinliyor) return;
@@ -204,7 +209,7 @@ class TilavetMotoru {
 
   /// Mikrofonu kapatır, bekleyen bütün sesi işletir ve son hâli döndürür.
   Future<DuyulanSesler> bitir() async {
-    if (!_dinliyor) return const DuyulanSesler([], []);
+    if (!_dinliyor) return const DuyulanSesler([]);
     _dinliyor = false;
     await _kayit?.stop();
     // Mikrofon durduktan sonra yolda kalan paketleri de al.
@@ -241,20 +246,17 @@ class TilavetMotoru {
 void _isciGovdesi(List<Object> arg) {
   final ana = arg[0] as SendPort;
   final istek = ReceivePort();
-  final sherpa.OnlineRecognizer tanima;
+  final sherpa.OfflineRecognizer tanima;
   try {
     sherpa.initBindings();
-    tanima = sherpa.OnlineRecognizer(sherpa.OnlineRecognizerConfig(
-      model: sherpa.OnlineModelConfig(
-        zipformer2Ctc:
-            sherpa.OnlineZipformer2CtcModelConfig(model: arg[1] as String),
+    tanima = sherpa.OfflineRecognizer(sherpa.OfflineRecognizerConfig(
+      model: sherpa.OfflineModelConfig(
+        zipformerCtc:
+            sherpa.OfflineZipformerCtcModelConfig(model: arg[1] as String),
         tokens: arg[2] as String,
         numThreads: 2,
         debug: false,
       ),
-      feat: const sherpa.FeatureConfig(sampleRate: 16000, featureDim: 80),
-      decodingMethod: 'greedy_search',
-      enableEndpoint: false,
     ));
   } catch (e) {
     ana.send(['hata', 'Ses modeli açılamadı: $e']);
@@ -262,25 +264,33 @@ void _isciGovdesi(List<Object> arg) {
     return;
   }
 
-  sherpa.OnlineStream? akis;
-  var bildirilen = 0;
-
-  void isle(sherpa.OnlineStream a) {
-    while (tanima.isReady(a)) {
+  List<(double, String)> coz(Float32List ses) {
+    final a = tanima.createStream();
+    try {
+      a.acceptWaveform(samples: ses, sampleRate: 16000);
       tanima.decode(a);
+      final r = tanima.getResult(a);
+      return [
+        for (var i = 0; i < r.tokens.length; i++)
+          (i < r.timestamps.length ? r.timestamps[i] : 0.0, r.tokens[i]),
+      ];
+    } finally {
+      a.free();
     }
   }
 
-  (List<String>, List<double>) oku(sherpa.OnlineStream a) {
-    final r = tanima.getResult(a);
-    final birim = <String>[], zaman = <double>[];
-    for (var i = 0; i < r.tokens.length; i++) {
-      final t = r.tokens[i];
-      if (t == '<blank>' || t == kSilenceSymbol) continue;
-      birim.add(t);
-      zaman.add(i < r.timestamps.length ? r.timestamps[i] : 0.0);
+  CanliTanima? canli;
+  var sirada = false;
+
+  void isle() {
+    sirada = false;
+    final c = canli;
+    if (c == null) return;
+    try {
+      if (c.isle()) ana.send(['ses', c.harfler]);
+    } catch (e) {
+      ana.send(['hata', '$e']);
     }
-    return (birim, zaman);
   }
 
   istek.listen((dynamic m) {
@@ -288,38 +298,21 @@ void _isciGovdesi(List<Object> arg) {
     try {
       switch (mesaj.first) {
         case 'basla':
-          akis?.free();
-          akis = tanima.createStream();
-          bildirilen = 0;
+          canli = CanliTanima(coz);
         case 'pcm':
-          final a = akis;
-          if (a == null) return;
-          a.acceptWaveform(
-              samples: mesaj[1] as Float32List, sampleRate: 16000);
-          if (!tanima.isReady(a)) return;
-          isle(a);
-          final (b, z) = oku(a);
-          if (b.length != bildirilen) {
-            bildirilen = b.length;
-            ana.send(['ses', b, z]);
+          canli?.ekle(mesaj[1] as Float32List);
+          // Birikmiş bütün ses paketleri alınsın, sonra tek seferde işlensin.
+          if (!sirada) {
+            sirada = true;
+            Timer.run(isle);
           }
         case 'bitir':
-          final a = akis;
-          if (a == null) {
-            ana.send(['son', <String>[], <double>[]]);
-            return;
-          }
-          // Son kelimenin modelden çıkması için kısa sessizlik eklenir.
-          a.acceptWaveform(samples: Float32List(16000), sampleRate: 16000);
-          a.inputFinished();
-          isle(a);
-          final (b, z) = oku(a);
-          a.free();
-          akis = null;
-          ana.send(['son', b, z]);
+          final c = canli;
+          canli = null;
+          c?.isle(bitti: true);
+          ana.send(['son', c?.harfler ?? <String>[]]);
         case 'kapat':
-          akis?.free();
-          akis = null;
+          canli = null;
           tanima.free();
           ana.send(const ['kapandi']);
           istek.close();
