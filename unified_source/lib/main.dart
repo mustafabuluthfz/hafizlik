@@ -453,6 +453,8 @@ class _AnaEkranState extends State<AnaEkran> {
                   renk: const Color(0xFF386F88), onTap: () => _ac((_) => const TecvidEkrani())),
                 _HizliIslem(icon: Icons.volunteer_activism_rounded, ad: 'Dualar',
                   renk: const Color(0xFF8C687A), onTap: () => _ac((_) => const DualarEkrani())),
+                _HizliIslem(icon: Icons.quiz_rounded, ad: 'Hıfzımı test et',
+                  renk: const Color(0xFF3949AB), onTap: () => _ac((_) => const HifzimiTestEtEkrani())),
                 _HizliIslem(icon: Icons.headphones_rounded, ad: 'Ses kütüphanesi',
                   renk: const Color(0xFF486A95), onTap: () => _ac((_) => const SesKutuphanesiEkrani())),
               ];
@@ -573,6 +575,7 @@ class _SelamBasligi extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 19),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(kYaricap20),
         gradient: const LinearGradient(
@@ -740,7 +743,7 @@ class _NamazKarti extends StatelessWidget {
           Text(v == null ? 'Konum ekleyin' : v.$1, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 2),
-          Text(saat ?? 'Namaz Vakitleri bölümünden konum seçin',
+          Text(saat ?? 'Vakitler için dokunun',
               maxLines: 2, overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],

@@ -157,6 +157,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
       expect(find.text('0 / 112 kelime'), findsNothing);
       await t.tap(find.text('İpucu'));
+      await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       await cek(t, 'ders_2_dinleme$ek');
 
@@ -165,8 +166,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Tekrar oku'), findsOneWidget);
       await cek(t, 'ders_3_sonuc$ek');
-      await t.drag(find.byType(ListView).first, const Offset(0, -2600));
-      await t.pump(const Duration(milliseconds: 500));
+      await t.drag(find.byType(ListView).first, const Offset(0, -1500));
+      for (var i = 0; i < 8; i++) {
+        await t.pump(const Duration(milliseconds: 200));
+      }
       await cek(t, 'ders_4_hatalar$ek');
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 6));

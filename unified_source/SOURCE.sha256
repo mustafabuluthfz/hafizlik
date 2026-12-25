@@ -71,6 +71,7 @@ cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./assets/asr/s
 81c2cf2f71a51a0a1a40b6eecd379db1f213943944d19e838867c6ae74737986  ./assets/quran_lab/NOTICE-quran-library.txt
 21f32ff4a10abdd2f9676e616b5f53c79dc64d10941a1ce511b636926b789242  ./assets/quran_lab/ordered_quran_phonemes.json.gz
 252c10687e442aa9291973065fae19fa39bcd681c4f5612ec496a647e20b43a1  ./assets/quran_lab/tokens.txt
+4cd223ad97c8c4cd04eb0446112b03c4eee520751945813363f8235a00e56bc3  ./integration_test/ses_motoru_test.dart
 2070b33d1678906665b719d4b773e937d8f85c3cd43409f8e0cdb80785da83a2  ./lib/acilis/acilis_ekrani.dart
 cdead76d44b26cc2b6625a15c9ae43ef97ae4f6fe684f70fe90936e1e43c9090  ./lib/ai/ai_hoca_ekrani.dart
 364985d7e847a093ab77b294b8ad5a2dfbb2e4aabe43ce3ca45ea7c72f620e43  ./lib/ai/ai_hoca_servisi.dart
@@ -81,7 +82,7 @@ dcaaed3acfbf262a2c2589e92f5fa4d97182e52261cdf89fabe47c022ad31b29  ./lib/bildirim
 31b00956d98510465311dde246d0168eb9336cae1c11b4ba751f98b26fb4f069  ./lib/bulmaca/soru_uretici.dart
 76685f0c8999a589436266424f098d487bbe525adc9be8d86563d75fc57f636a  ./lib/bulmaca/sureler.dart
 d3b28b6124a03e158143d9126b41b806580098482f2e7644f505125633025e3f  ./lib/ders/ders_ekrani.dart
-667a9c71f52fb326436404bbf4f5df3786e3915c3457ab6f650d83e534dd0df8  ./lib/ders/fonem_ders_ekrani.dart
+ecd8560a3962ef0451d2587af547eed1426286e7adac95e55214fcf5b9875d10  ./lib/ders/fonem_ders_ekrani.dart
 f3dac5bf61694eb9ec7a4c3b8a2b6db0d18192ac41401585d76a66cb496738d1  ./lib/ders/fonem_motoru/core/services/tasmee_reference_store.dart
 01ff4c0b14649658509b2dd653e6de67189b5955f014b919e7627885cb0bbc50  ./lib/ders/fonem_motoru/engine/asset_loader.dart
 6f54d22e30e187ddc04116b652b5c859d77c4fb2c629eea70771ba1ed912defd  ./lib/ders/fonem_motoru/engine/madd_timing.dart
@@ -94,7 +95,7 @@ a258a63efe34f3eb0a01eccef8521950e4bf50e70e369e5f14623aac077e4724  ./lib/ders/fon
 ab1fe9daee4a20fbb6597706635c77fd4eb01929e1a3e2e38006bb731f652199  ./lib/ders/karsilastirma.dart
 ec3cc1d670ef1b6e2ecb09d7f63feed0f008e7f935eb93352e421283bbc51d18  ./lib/ders/takip/ders_kaydi.dart
 4c71d8631c68f0c3ffb86fbc9b9b22cb5d38328f0d7eea6fb6494757d4c4db8e  ./lib/ders/takip/tilavet_hizalayici.dart
-03c6bf386deff3914cd8b47fb95c090870e19b1e0034d6cb3119fd36fea352be  ./lib/ders/takip/tilavet_motoru.dart
+7e062b9fce1e579943a80bbfcc2dbc360ce8e929c08c33c874c78cfe54fddfce  ./lib/ders/takip/tilavet_motoru.dart
 0a031c87481841732193081cc94d235528b664e06bb99240470a518b40cdb5a8  ./lib/ders/yerel_kuran_tanima.dart
 593c5f22faa7bf7f43fea0f79bb0c5fd4b79ec012c9a6c3befc06b259d9e5ffa  ./lib/dualar/dualar_ekrani.dart
 248e74e09c67ee1e452d6da73f65a0954161437da452bd4cb7d604593a58f1ab  ./lib/dualar/ek_dualar.dart
@@ -129,7 +130,7 @@ c9f22e19260bc7b2a6a847977e31f1a40527d9359bde7b33b7ec6cdad8cbe0b6  ./lib/kuran/ki
 9398cce1555761893f61e5ac516fbf7a0591e1492caff8aa783f607a6852365f  ./lib/kuran/kuran_okuma_ekrani.dart
 b9d0ace52fe4f8a5debd409ca7be12c70b1a4cebf1211423613293539b444285  ./lib/kuran/mushaf_gecis.dart
 3c6164039db5e367a594fc9773e09bf14297457276c7c8215285e62a8e0ef583  ./lib/kuran/sesli_ayet_bul_ekrani.dart
-f64d6b5f6fa8026955ecb29e8de231ff5fc5cf5c8f546de2d8f5e806b8200286  ./lib/main.dart
+766ceccbb9eb2e963a478363cda7cff9eb5bb951e766e247727047f2a7a1beab  ./lib/main.dart
 906eb92eba8d59d823ce929f4ab7929e1257a69efddef2bdb47603b2bb8b721f  ./lib/namaz/namaz_ekrani.dart
 406b66fe1fce5481f0f14a45d1fe691846f782beb3ae957d6e1f7552895e3a1d  ./lib/namaz/vakit_ayarlari.dart
 66a4634ccf9293e55db4b7fd72d5091a71b173ba002e03d62a22aa4aeb48b4eb  ./lib/namaz/vakit_hesap.dart
@@ -142,7 +143,7 @@ b8ed73e2694cc169fc9128d542ab086ab60cad0d8387503170504d469aa99f5d  ./lib/ortak/ha
 f49fe4f71a92332e1ee94e85882fff0ff600513e88f0ee3e412b9f26ac6b6d90  ./lib/ortak/ilerleme_depo.dart
 034e9c5aa97994638854b2698e838a5c95d4b6a027c88b6df8fc61fda9d2f71c  ./lib/ortak/islimi_desen.dart
 d883b9e7f1ff4cb512d4f8023375a0c6ad067fd049a3c91ec3d7879d9b7b36c3  ./lib/ortak/mushaf.dart
-0634b62276451f721db84a970bf7b0c1db4e1cc271c782d04a231b5331845996  ./lib/ortak/tema.dart
+7930f8fbe666f1e3b91526f30d50df6c545716d1728c28b34a0dcb10bd578c66  ./lib/ortak/tema.dart
 85a45d25c45793ab3b74d92a51d7f778ba4aa2dc261c5866f79a2f00bd8b8f27  ./lib/ortak/uygulama.dart
 bc84c6e980c6f5a36d90ad1ac8d15e18043a6a2bcb8453b8cf2f47a8e3f0b3a3  ./lib/ses/hoca_dinleti_paneli.dart
 4d6c921564a6e596a21400e8841674f182c92b9cf4c9c896692c5f8ba184879d  ./lib/ses/indirme_yoneticisi.dart
@@ -158,10 +159,10 @@ d0e6d6ed3d2ef904149544e0604aa6f6f81c3dedd70ea2c60592b3ca20e44eb4  ./lib/sureler/
 265100654d437bb3ed70cbf3ecde66c5e79dc61a4bf05f2fed2bc85ac57ab616  ./licenses/THIRD_PARTY_NOTICES.md
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./licenses/sherpa-onnx-Apache-2.0.txt
 3450fdfa960c5affa5c7fe682e26295c2acd0bd43d74c1ddc43c180a1ead3e80  ./pubspec.lock
-93c64b3520e93fb24a8afed15c9beb13d8c534e2ad95b48c5ee11c3339e13f19  ./pubspec.yaml
+54dc060d43118def5b35dfcef80e690896465ef67aa0f673de5da952dfbedfbf  ./pubspec.yaml
 30bd767f09a0c393e448a0b0ee2deae2d1ce580b22ab73ddd30358b118ee03b3  ./test/cezeri_test.dart
 7bb68c68c6cd3d73099c90ef21b800d9fc83efcdc19d2c8fa1c8b630b1eb9d16  ./test/ders_takip_test.dart
-04fe217d3daf4a70aa6289d3aadd6239f1a2f075af4c577135cb7aa9cfb60eb6  ./test/ekran_goruntusu_test.dart
+1495b2ef718cc998d646a97a5551ae33e10c0ec7bb5dd0e587e64d87266455ee  ./test/ekran_goruntusu_test.dart
 2f4ff4b54ca2091568117f0efd28da16bea88e34a558a1677790de4d585f88dd  ./test/hafizlik_sira_test.dart
 747a29e0a45d4c9dd5c6148942d5d0ec91cbb0f10ec349fe2d263143b69a0ed0  ./test/icerik_test.dart
 d9c88fbce31451c0e9823028170acc69389cb7a05661d9a0a9125d00ed2cf9e4  ./test/karsilastirma_test.dart

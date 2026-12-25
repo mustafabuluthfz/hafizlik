@@ -83,7 +83,7 @@ ThemeData _tema(Brightness parlaklik) {
       centerTitle: false,
       elevation: 0,
       scrolledUnderElevation: 0,
-      titleTextStyle: TextStyle(
+      titleTextStyle: (yazi.titleLarge ?? const TextStyle()).copyWith(
         fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.3,
         color: koyu ? const Color(0xFFE6EAE4) : kMetin,
       ),

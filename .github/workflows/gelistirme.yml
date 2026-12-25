@@ -91,6 +91,24 @@ jobs:
               g=Image.open(f).convert('RGB').resize((390,844),Image.LANCZOS);b=io.BytesIO();g.save(b,'WEBP',quality=70);print('IMG',f,base64.b64encode(b.getvalue()).decode())
           "
 
+      - name: Gerçek tilavet kaydıyla ses motoru testi
+        working-directory: proje
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build libgtk-3-dev clang cmake pkg-config xvfb ffmpeg libasound2-dev > /dev/null
+          mkdir -p "$RUNNER_TEMP/ses" && cd "$RUNNER_TEMP/ses"
+          K=https://raw.githubusercontent.com/semarketir/quranjson/master/source/audio
+          curl -sfL -o 0.mp3 $K/001/001.mp3; echo "file 0.mp3" > liste
+          for i in $(seq 1 12); do
+            curl -sfL -o $i.mp3 $K/067/$(printf %03d $i).mp3; echo "file $i.mp3" >> liste
+          done
+          ffmpeg -v error -f concat -i liste -ac 1 -ar 16000 -f s16le ses.raw
+          cp -a "$GITHUB_WORKSPACE/proje" "$RUNNER_TEMP/linux"
+          cd "$RUNNER_TEMP/linux"
+          flutter create --platforms=linux --project-name hafizlik_app . > /dev/null
+          SES="$RUNNER_TEMP/ses/ses.raw" xvfb-run -a flutter test integration_test/ses_motoru_test.dart -d linux
+
       # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
       - name: Test imza anahtarı
         uses: actions/cache@v4

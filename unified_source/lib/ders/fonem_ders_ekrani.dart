@@ -759,10 +759,13 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                 ),
               ]),
               const SizedBox(height: 16),
-              Wrap(spacing: 16, runSpacing: 8, children: [
-                for (final s in KelimeSonucu.values)
-                  if (d.say(s) > 0) _Gosterge(durum: s, sayi: d.say(s)),
-              ]),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(spacing: 16, runSpacing: 8, children: [
+                  for (final s in KelimeSonucu.values)
+                    if (d.say(s) > 0) _Gosterge(durum: s, sayi: d.say(s)),
+                ]),
+              ),
               if (bugunkuDers) ...[
                 const Divider(height: 32),
                 if (_tamamlandi)

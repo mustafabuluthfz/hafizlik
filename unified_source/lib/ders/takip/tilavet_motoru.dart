@@ -28,6 +28,10 @@ class MikrofonIzniYok implements Exception {
 /// ve ders bitirilirken bekleyen son kelimeler kaybolur. Burada her ses
 /// paketi sırayla işlenir; [bitir] kuyruk tamamen boşalmadan dönmez.
 class TilavetMotoru {
+  /// [sesKaynagi] yalnız testlerde mikrofonun yerine geçer.
+  TilavetMotoru({this.sesKaynagi});
+  final Stream<Uint8List> Function()? sesKaynagi;
+
   static const modelAdi = 'zipformer_p_arabic_v3.1.int8.onnx';
   static const _modelBoyutu = 72705392;
   static const _hiz = 16000;
@@ -140,13 +144,26 @@ class TilavetMotoru {
     if (_dinliyor) return;
     await hazirla();
     if (_kapandi) return;
+    _artikBayt = null;
+    final akis = sesKaynagi?.call() ?? await _mikrofonuAc();
+    _isci!.send(const ['basla']);
+    _dinliyor = true;
+    final bitti = _akisBitti = Completer<void>();
+    _mikrofon = akis.listen(
+      _paket,
+      onError: (Object e) => hata?.call('Mikrofon okunamadı: $e'),
+      onDone: () {
+        if (!bitti.isCompleted) bitti.complete();
+      },
+    );
+  }
+
+  Future<Stream<Uint8List>> _mikrofonuAc() async {
     final kayit = _kayit ??= AudioRecorder();
     if (!await kayit.hasPermission()) throw const MikrofonIzniYok();
-    _isci!.send(const ['basla']);
-    _artikBayt = null;
     // Telefon görüşmesi için tasarlanan yankı/gürültü giderme uzatmaları ve
     // genizden gelen sesleri bozabildiğinden kapalıdır; ham ses modele gider.
-    final akis = await kayit.startStream(const RecordConfig(
+    return kayit.startStream(const RecordConfig(
       encoder: AudioEncoder.pcm16bits,
       sampleRate: _hiz,
       numChannels: 1,
@@ -157,15 +174,6 @@ class TilavetMotoru {
         audioSource: AndroidAudioSource.voiceRecognition,
       ),
     ));
-    _dinliyor = true;
-    final bitti = _akisBitti = Completer<void>();
-    _mikrofon = akis.listen(
-      _paket,
-      onError: (Object e) => hata?.call('Mikrofon okunamadı: $e'),
-      onDone: () {
-        if (!bitti.isCompleted) bitti.complete();
-      },
-    );
   }
 
   void _paket(Uint8List paket) {
