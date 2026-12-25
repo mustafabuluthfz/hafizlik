@@ -38,7 +38,7 @@ a99442dda6eaffc69629e2b96179ab1e9ea758788bb86d9479b561491bcfedd0  ./android/app/
 a8ca1a8a36b4a483b2f767f8c7912fc6e082ea131547eab28909751abac87126  ./android/app/src/main/res/layout/ders_gun_bos.xml
 58ca817ef300145c237a3116b58b9bac7bb3012e0e6a0658d7ecc7142f0b090d  ./android/app/src/main/res/layout/ders_gun_bugun.xml
 8cea13f9f428f6adc168c96283e4a562fde38e9a9d73f8ecc5c133c38d57371d  ./android/app/src/main/res/layout/ders_gun_dolu.xml
-a654a5bb15c7ac1fa5a865afd830161ad162abccf8d9467cba5d2744f61774ea  ./android/app/src/main/res/layout/ders_widget.xml
+671a0cef8d0a9a7f7801ce70aa94ddd82510f526893bd0a5611ff14f7c59f673  ./android/app/src/main/res/layout/ders_widget.xml
 4d97629f3452ef19c04b1d76bac053bbe2d985d4e0578a1bf367b17381b0b156  ./android/app/src/main/res/layout/kuran_widget.xml
 c31861791d9845525209ee46ed33ec8e29cab80e725a90fc20e1cbb9a4bf7148  ./android/app/src/main/res/layout/vakit_satir.xml
 cd50ea82a492b45ceee86fa6dd394e88f88f06966a785c2cb52dfce8daa9653e  ./android/app/src/main/res/layout/vakit_satir_secili.xml
@@ -46,7 +46,7 @@ cd50ea82a492b45ceee86fa6dd394e88f88f06966a785c2cb52dfce8daa9653e  ./android/app/
 02833f40a02142e0f0ec1403821135e1c847761c57b44701924afdcccb563ae0  ./android/app/src/main/res/layout/vakit_sutun_secili.xml
 5667c3d91c19a6bc2d26e76a68d51d915153dc5166d76385bba0ee37f7a295a8  ./android/app/src/main/res/layout/vakit_widget.xml
 8846a94946da9825f78e711435c1262eb34ea3bce1ff4695b6fa7eb378746022  ./android/app/src/main/res/layout/vakit_widget_genis.xml
-eb352138455ceb1f6bed698207e04f632457b7058906b67ed931d93dfcb4b0bd  ./android/app/src/main/res/layout/vakit_widget_kompakt.xml
+52cab63a15fc781929730774befe2d2de84d024d31634ec9a7b7b2726dc991d8  ./android/app/src/main/res/layout/vakit_widget_kompakt.xml
 04cb8a396604c6f286d7ae69ad6d7ddae77561656feb8fb6b3fc2fae2b79b7d9  ./android/app/src/main/res/layout/widget_bos.xml
 ddcd6eff64c66ee4394d18bc9431c89c418baec3eafac96347e561874d25217b  ./android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
 7fe854899536a94b7bb5c3faa39d7a2f453e779a42b4afe9f0610609584ec95a  ./android/app/src/main/res/mipmap-hdpi/ic_launcher.png
