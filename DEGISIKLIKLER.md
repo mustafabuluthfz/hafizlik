@@ -1,3 +1,14 @@
+# 2.9.0 - Ders Dinlet yenilendi
+
+- Okuma takibi baştan yazıldı: eûzü-besmele, takılıp geri dönme ve ayet tekrarı artık dersi bozmuyor.
+- Ses modeli ayrı iş parçacığında çalışıyor; ders bitirilirken son kelimeler kaybolmuyor.
+- Ders boyunca ekran açık kalıyor (ekran kapanınca Android mikrofonu susturuyordu).
+- İstenen sayfa ve ayet aralığı seçilebiliyor; ipucu, puan, ders geçmişi ve "Bu bölümü çalış" eklendi.
+- Ders, kusursuz okuma yerine büyük ölçüde doğru okumayla tamamlanıyor; hoca onayıyla da işaretlenebiliyor.
+- Sesli Ayet Bul internetsiz çalışıyor.
+- Zamanlanmış bildirimler için eksik Android alıcıları eklendi; plan her açılışta yenileniyor.
+- Ana ekran, sekmeler ve karanlık mod düzenlendi; aramada Türkçe harf farkı kalktı; surelere besmele eklendi.
+
 # Değişiklik Notları
 
 ## Bu sürümde yapılanlar
