@@ -77,6 +77,18 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Önizleme (geçici)
+        if: always()
+        working-directory: proje
+        run: |
+          pip install -q pillow
+          python3 -c "
+          import glob,io,os,base64
+          from PIL import Image
+          for f in sorted(glob.glob('build/ekranlar/ders_*.png')+glob.glob('build/ekranlar/t_widget*.png')+glob.glob('build/ekranlar/t_ayarlar*.png')):
+              g=Image.open(f).convert('RGB');g=g.resize((330,330*g.height//g.width),Image.LANCZOS);b=io.BytesIO();g.save(b,'WEBP',quality=60);print('IMG',os.path.basename(f),base64.b64encode(b.getvalue()).decode())
+          "
+
       - name: Gerçek tilavet kaydıyla ses motoru testi
         working-directory: proje
         run: |
@@ -94,6 +106,25 @@ jobs:
           cd "$RUNNER_TEMP/linux"
           flutter create --platforms=linux --project-name hafizlik_app . > /dev/null
           SES="$RUNNER_TEMP/ses/ses.raw" xvfb-run -a flutter test integration_test/ses_motoru_test.dart -d linux
+
+      - name: Ana ekran widget'larını çiz ve denetle
+        working-directory: proje
+        run: |
+          flutter build apk --config-only --release
+          cd android && ./gradlew -q :app:testDebugUnitTest --tests '*WidgetGorunumTest*'
+
+      - name: Widget önizleme (geçici)
+        if: always()
+        run: for f in proje/android/app/build/widget/*.png; do echo "IMG w_$(basename $f) $(base64 -w0 $f)"; done
+
+      - name: Widget görüntülerini sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: widget-goruntuleri
+          path: proje/android/app/build/widget/
+          if-no-files-found: ignore
+          retention-days: 14
 
       # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
       - name: Test imza anahtarı

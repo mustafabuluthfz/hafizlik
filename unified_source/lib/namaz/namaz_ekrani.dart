@@ -5,12 +5,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bildirim/bildirim_servisi.dart';
 import '../konum/konum_servisi.dart';
+import '../ortak/ana_ekran_widget.dart';
 import '../ortak/bilesenler.dart';
 import '../ortak/ikonlar.dart';
 import '../ortak/tema.dart';
 import 'vakit_ayarlari.dart';
 import 'vakit_hesap.dart';
-import 'vakit_widget_veri.dart';
 
 class NamazEkrani extends StatefulWidget {
   const NamazEkrani({super.key});
@@ -119,10 +119,7 @@ class _NamazEkraniState extends State<NamazEkrani>
       });
     }
     if (vakitler.isEmpty) return;
-    final konum = _konum!;
-    await vakitWidgetVerisiYaz(vakitler,
-      enlem: konum.enlem, boylam: konum.boylam,
-      saatDilimi: _saatDilimi, duzeltmeler: _duzeltmeler);
+    await AnaEkranWidget.yenile();
     await _planla();
   }
 

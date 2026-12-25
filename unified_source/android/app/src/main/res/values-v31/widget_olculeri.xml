@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_kose">@android:dimen/system_app_widget_background_radius</dimen>
+    <dimen name="widget_ic_kose">@android:dimen/system_app_widget_inner_radius</dimen>
+</resources>

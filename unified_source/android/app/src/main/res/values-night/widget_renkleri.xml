@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_kart">#FF172B27</color>
+    <color name="widget_yazi">#FFE6EAE4</color>
+    <color name="widget_soluk">#FFA3B5AF</color>
+    <color name="widget_vurgu">#FF93E7D1</color>
+    <color name="widget_vurgu_zemin">#FF174A41</color>
+    <color name="widget_dugme">#FF93E7D1</color>
+    <color name="widget_dugme_yazi">#FF08312A</color>
+    <color name="widget_cizgi">#FF37594C</color>
+    <color name="widget_yesil_1">#FF0F4A40</color>
+    <color name="widget_yesil_2">#FF1A6B5B</color>
+    <color name="widget_altin">#FFF6E5B7</color>
+</resources>

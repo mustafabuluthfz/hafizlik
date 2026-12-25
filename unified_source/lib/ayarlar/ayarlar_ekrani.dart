@@ -8,6 +8,7 @@ import '../hafizlik/egitim_araclari_ekrani.dart';
 import '../namaz/namaz_ekrani.dart';
 import '../ses/okuyucu.dart';
 import '../ses/ses_kutuphanesi_ekrani.dart';
+import 'widget_ekrani.dart';
 
 class AyarlarEkrani extends StatefulWidget {
   const AyarlarEkrani({super.key});
@@ -152,6 +153,14 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
           ]),
           baslik('Uygulama'),
           ListeKarti(children: [
+            ListTile(
+              leading: const SimgeRozeti(Icons.widgets_outlined),
+              title: const Text('Ana ekran widget’ları'),
+              subtitle: const Text('Ders, namaz vakti ve kaldığınız sayfa'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const WidgetEkrani())),
+            ),
             ListTile(
               leading: const SimgeRozeti(Icons.notifications_outlined),
               title: const Text('Hatırlatmalar'),

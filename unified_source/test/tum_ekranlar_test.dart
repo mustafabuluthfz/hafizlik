@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hafizlik_app/ayarlar/ayarlar_ekrani.dart';
+import 'package:hafizlik_app/ayarlar/widget_ekrani.dart';
 import 'package:hafizlik_app/bulmaca/bulmaca_ekrani.dart';
 import 'package:hafizlik_app/ders/ders_ekrani.dart';
 import 'package:hafizlik_app/dualar/dualar_ekrani.dart';
@@ -68,6 +69,7 @@ final Map<String, Widget Function()> _ekranlar = {
   'hifz_sinavlari': () => const GelismisHifzSinaviEkrani(),
   'bulmaca': () => const BulmacaEkrani(),
   'kelime_kontrolu': () => const DersEkrani(),
+  'widgetlar': () => const WidgetEkrani(),
   'karsilama': () => const KarsilamaEkrani(sonraki: SizedBox()),
   'onay': () => const KullanimOnayiEkrani(sonraki: SizedBox()),
 };

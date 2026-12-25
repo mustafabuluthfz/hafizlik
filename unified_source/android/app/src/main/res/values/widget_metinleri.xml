@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_kompakt_ad">Sıradaki vakit</string>
+    <string name="widget_kompakt_aciklama">Sıradaki namaz vakti ve kalan süre</string>
+    <string name="widget_vakit_ad">Namaz vakitleri</string>
+    <string name="widget_vakit_aciklama">Günün altı vakti ve kalan süre</string>
+    <string name="widget_genis_ad">Namaz vakitleri, liste</string>
+    <string name="widget_genis_aciklama">Tarih ve günün altı vakti alt alta</string>
+    <string name="widget_ders_ad">Bugünkü ders</string>
+    <string name="widget_ders_aciklama">Günün sayfası, haftanız ve ders dinletme düğmesi</string>
+    <string name="widget_kuran_ad">Kaldığım yer</string>
+    <string name="widget_kuran_aciklama">Kur\'an okumaya kaldığınız sayfadan devam edin</string>
+</resources>

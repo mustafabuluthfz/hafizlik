@@ -38,6 +38,7 @@ import 'kuran/sesli_ayet_bul_ekrani.dart';
 import 'hafizlik/kisa_sureler_ekrani.dart';
 import 'hafizlik/tecvid_ekrani.dart';
 import 'hafizlik/hifzimi_test_et_ekrani.dart';
+import 'ortak/ana_ekran_widget.dart';
 import 'ortak/ilerleme_depo.dart';
 import 'ortak/islimi_desen.dart';
 import 'ortak/mushaf.dart';
@@ -70,6 +71,7 @@ Future<void> main() async {
   final kullanimOnayiVar = await KullanimOnayiEkrani.onaylandiMi();
   runApp(HafizlikApp(ilkAcilis: !karsilamaTamam, kullanimOnayiVar: kullanimOnayiVar));
   unawaited(bildirimleriYenile().catchError((Object _) {}));
+  unawaited(AnaEkranWidget.yenile().catchError((Object _) {}));
 }
 
 class HafizlikApp extends StatelessWidget {
@@ -182,8 +184,58 @@ class AnaIskelet extends StatefulWidget {
   State<AnaIskelet> createState() => _AnaIskeletState();
 }
 
-class _AnaIskeletState extends State<AnaIskelet> {
+class _AnaIskeletState extends State<AnaIskelet>
+    with WidgetsBindingObserver {
   int _sekme = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AnaEkranWidget.kanal.setMethodCallHandler((c) async {
+      if (c.method == 'ac') _widgettanAc(c.arguments as String?);
+    });
+    AnaEkranWidget.acilisHedefi().then(_widgettanAc);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AnaEkranWidget.kanal.setMethodCallHandler(null);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Okunan ders, kalınan sayfa ve ayarlar ana ekranda da güncel dursun.
+    if (state == AppLifecycleState.paused) {
+      AnaEkranWidget.yenile().catchError((Object _) {});
+    }
+  }
+
+  /// Ana ekran widget'ına dokununca ilgili ekranı açar.
+  void _widgettanAc(String? hedef) {
+    if (!mounted || hedef == null) return;
+    final Widget? ekran = switch (hedef) {
+      'namaz' => const NamazEkrani(),
+      'ders' => const FonemDersEkrani(),
+      'calis' => const HafizlikSayfaEkrani(),
+      'kuran' => const KuranOkumaEkrani(),
+      _ => null,
+    };
+    if (ekran == null) return;
+    final gezgin = Navigator.of(context);
+    // Aynı ekran zaten açıksa ikincisi açılmaz.
+    String? ustteki;
+    gezgin.popUntil((r) {
+      ustteki = r.settings.name;
+      return true;
+    });
+    if (ustteki == 'widget:$hedef') return;
+    gezgin.push(MaterialPageRoute(
+        settings: RouteSettings(name: 'widget:$hedef'),
+        builder: (_) => ekran));
+  }
 
   Future<void> _cikisOnayi(BuildContext context) async {
     final cik = await showDialog<bool>(

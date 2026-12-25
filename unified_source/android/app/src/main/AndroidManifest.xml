@@ -37,19 +37,32 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-            <receiver android:name=".VakitWidgetKompaktProvider" android:exported="false" android:label="Kompakt Namaz Vakitleri">
+        <receiver android:name=".VakitWidgetKompaktProvider" android:exported="false" android:label="@string/widget_kompakt_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/vakit_widget_kompakt_info" />
         </receiver>
-        <receiver android:name=".VakitWidgetProvider" android:exported="false" android:label="Namaz Vakitleri">
+        <receiver android:name=".VakitWidgetProvider" android:exported="false" android:label="@string/widget_vakit_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/vakit_widget_orta_info" />
         </receiver>
-        <receiver android:name=".VakitWidgetGenisProvider" android:exported="false" android:label="Geniş Namaz Vakitleri">
+        <receiver android:name=".VakitWidgetGenisProvider" android:exported="false" android:label="@string/widget_genis_ad">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/vakit_widget_genis_info" />
         </receiver>
-        <receiver android:name=".VakitWidgetRefreshReceiver" android:exported="false" />
+        <receiver android:name=".DersWidgetProvider" android:exported="false" android:label="@string/widget_ders_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ders_widget_info" />
+        </receiver>
+        <receiver android:name=".KuranWidgetProvider" android:exported="false" android:label="@string/widget_kuran_ad">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/kuran_widget_info" />
+        </receiver>
+        <receiver android:name=".VakitWidgetRefreshReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <!-- Bu iki alıcı olmadan zamanlanmış bildirimler hiç gösterilmez. -->
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">

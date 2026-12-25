@@ -24,6 +24,8 @@ void main() {
         for (var i = 0; i < ses.length; i += 3201) {
           yield Uint8List.sublistView(
               ses, i, i + 3201 > ses.length ? ses.length : i + 3201);
+          // Gerçek zamandan hızlı, ama canlı takip de sınansın.
+          await Future<void>.delayed(const Duration(milliseconds: 6));
         }
       }
 
@@ -35,17 +37,18 @@ void main() {
       for (var tur = 1; tur <= 2; tur++) {
         final s = Stopwatch()..start();
         await motor.basla();
+        await Future<void>.delayed(const Duration(seconds: 25));
         final son = await motor.bitir();
         final h = TilavetHizalayici(metin)..guncelle(son.harfler);
         final d = h.degerlendir();
         // ignore: avoid_print
         print('TUR $tur: ${d.okunan}/${d.toplam} okundu, puan ${d.puan}, '
-            '${ses.length ~/ 32000} sn ses ${s.elapsed.inSeconds} sn');
+            '${ses.length ~/ 32000} sn ses ${s.elapsed.inSeconds} sn, $ara ara güncelleme');
         expect(d.okunan, d.toplam);
         expect(d.gecti, isTrue);
         expect(d.puan, greaterThanOrEqualTo(95));
       }
-      expect(ara, greaterThan(5));
+      expect(ara, greaterThan(40));
       expect(hatalar, isEmpty);
       await motor.kapat();
     });
