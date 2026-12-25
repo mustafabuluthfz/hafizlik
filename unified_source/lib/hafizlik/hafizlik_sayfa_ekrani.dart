@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../ortak/ilerleme_depo.dart';
 import '../ses/ses_cubugu.dart';
 import '../ortak/mushaf.dart';
+import '../ders/fonem_ders_ekrani.dart';
+import '../bulmaca/sureler.dart';
 import '../ortak/tema.dart';
 import 'bugunku_sayfa.dart';
 import 'hafizlik_sira.dart';
@@ -79,69 +81,79 @@ class _HafizlikSayfaEkraniState extends State<HafizlikSayfaEkrani> {
 
   @override
   Widget build(BuildContext context) {
+    final hazir = !_yukleniyor && _hata == null;
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Hafızlık Yap'),
+        title: !hazir || _ayetler.isEmpty
+            ? const Text('Hafızlık Yap')
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Bugün $_sayfa. sayfa', style: t.titleMedium),
+                  Text(
+                      '${sureler[_ayetler.first.sure - 1].trAd} · ${HafizlikSira.cuzOf(_sayfa!)}. cüz',
+                      style:
+                          t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+                ],
+              ),
         actions: [
-          if (!_yukleniyor && _hata == null) ...[
+          if (hazir)
             IconButton(
-              tooltip: 'Harekesiz okuma',
-              icon: Icon(_harekesizMod
-                  ? Icons.text_fields_rounded
-                  : Icons.format_size_rounded),
-              onPressed: () => setState(() => _harekesizMod = !_harekesizMod),
+              tooltip: _okundu ? 'Okundu işaretini kaldır' : 'Okudum',
+              icon: Icon(
+                  _okundu ? AppIkonlari.tamam : Icons.check_circle_outline_rounded),
+              onPressed: _okunduDegistir,
             ),
-            PopupMenuButton<int>(
-              tooltip: 'Ezber testi: kelime gizleme',
-              icon: Icon(_gizliSeviye == 0
-                  ? Icons.visibility_rounded
-                  : Icons.visibility_off_rounded),
-              onSelected: (v) => setState(() => _gizliSeviye = v),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 0, child: Text('Gizleme kapalı')),
-                PopupMenuItem(value: 1, child: Text('%25 gizle')),
-                PopupMenuItem(value: 2, child: Text('%50 gizle')),
-                PopupMenuItem(value: 3, child: Text('%75 gizle')),
-                PopupMenuItem(value: 4, child: Text('Tümünü gizle')),
-              ],
-            ),
-          ],
         ],
       ),
       body: _govde(),
-      bottomNavigationBar: (!_yukleniyor && _hata == null)
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SesCubugu(key: ValueKey('ses-$_sayfa'), sayfaNo: _sayfa!,
-                  seciliAyet: _seciliAyet, secimKimligi: _secimKimligi,
+      bottomNavigationBar: !hazir
+          ? null
+          : Column(mainAxisSize: MainAxisSize.min, children: [
+              SesCubugu(
+                  key: ValueKey('ses-$_sayfa'),
+                  sayfaNo: _sayfa!,
+                  seciliAyet: _seciliAyet,
+                  secimKimligi: _secimKimligi,
                   hocaDinletisi: true,
                   onAktifAyet: (ayet) {
                     if (!mounted || _seciliAyet == ayet) return;
                     setState(() => _seciliAyet = ayet);
                   }),
-                SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: FilledButton.icon(
-                  onPressed: _okunduDegistir,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(52),
-                    backgroundColor: _okundu ? kAltin : null,
+              Material(
+                color: cs.surface,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Row(children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: _okunduDegistir,
+                          child: Text(_okundu ? 'Okundu · $_seri gün' : 'Okudum'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => const FonemDersEkrani()));
+                            if (mounted) _yukle();
+                          },
+                          icon: const Icon(Icons.mic_rounded),
+                          label: const Text('Ders dinlet'),
+                        ),
+                      ),
+                    ]),
                   ),
-                  icon: Icon(_okundu
-                      ? AppIkonlari.tamam
-                      : AppIkonlari.tamamDegil),
-                  label: Text(_okundu
-                      ? 'Bugün okundu · Seri: $_seri gün'
-                      : 'Bugünkü sayfayı okudum'),
                 ),
               ),
-                ),
-              ],
-            )
-          : null,
+            ]),
     );
   }
 
@@ -169,30 +181,29 @@ class _HafizlikSayfaEkraniState extends State<HafizlikSayfaEkrani> {
     final sayfa = _sayfa!;
     return Column(
       children: [
-        Card(
-          margin: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Cüz ${HafizlikSira.cuzOf(sayfa)}',
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                Text('Sayfa $sayfa / ${HafizlikSira.toplamSayfa}',
-                    style: const TextStyle(fontSize: 16)),
-              ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(children: [
+            FilterChip(
+              label: const Text('Harekesiz'),
+              selected: _harekesizMod,
+              onSelected: (v) => setState(() => _harekesizMod = v),
             ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: Text(
-            _gizliSeviye == 0
-                ? 'Dinlemek için ayete dokunun.'
-                : 'Dinlemek için ayet numarasına dokunun.',
-            style: Theme.of(context).textTheme.bodySmall,
-            textAlign: TextAlign.center,
-          ),
+            for (final (v, ad) in const [
+              (1, 'Az gizle'),
+              (2, 'Yarısını gizle'),
+              (4, 'Tamamını gizle'),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: FilterChip(
+                  label: Text(ad),
+                  selected: _gizliSeviye == v,
+                  onSelected: (s) => setState(() => _gizliSeviye = s ? v : 0),
+                ),
+              ),
+          ]),
         ),
         Expanded(
           child: LayoutBuilder(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/uygulama.dart';
-import '../ortak/tema.dart';
 import '../ortak/mushaf.dart';
 import 'tecvid_sinavi_ekrani.dart';
 import 'cezeri_ekrani.dart';
@@ -161,9 +161,9 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
   }
 
   Widget _baslik(String metin, {String? aciklama}) => Padding(
-    padding: const EdgeInsets.fromLTRB(2, 20, 2, 12),
+    padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(metin, style: Theme.of(context).textTheme.titleLarge),
+      Text(metin, style: Theme.of(context).textTheme.titleMedium),
       if (aciklama != null) ...[
         const SizedBox(height: 4),
         Text(aciklama, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
@@ -183,11 +183,10 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Tecvid Akademisi'),
+        title: const Text('Tecvid Öğren'),
         actions: [
-          IconButton(
-            tooltip: 'Tecvid sınavını aç',
-            icon: const Icon(Icons.quiz_rounded),
+          TextButton(
+            child: const Text('Sınav'),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(
               builder: (_) => const TecvidSinaviEkrani(),
             )),
@@ -195,31 +194,8 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0D463D), Color(0xFF238171)],
-              ),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Icon(Icons.auto_stories_rounded, color: Color(0xFFF1E6C4), size: 30),
-              const SizedBox(height: 10),
-              const Text('Konuları sırayla öğren', style: TextStyle(
-                color: Colors.white, fontSize: 21, fontWeight: FontWeight.bold,
-              )),
-              const SizedBox(height: 6),
-              Text('${_klasorler.length} konu klasörü · ${TecvidEkrani.kurallar.length} ders',
-                style: const TextStyle(color: Colors.white70)),
-              const SizedBox(height: 8),
-              const Text('Bir klasör seç, dersleri incele ve tekrar etmek istediklerini kaydet.',
-                style: TextStyle(color: Colors.white, height: 1.4)),
-            ]),
-          ),
-          const SizedBox(height: 16),
           TextField(
             controller: _arama,
             onChanged: (_) => setState(() {}),
@@ -241,86 +217,68 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
                 padding: EdgeInsets.all(18),
                 child: Text('Bu aramayla eşleşen bir ders bulunamadı.'),
               )),
-            for (final ders in sonuc)
-              Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(
-                child: ListTile(
-                  leading: const Icon(Icons.menu_book_outlined),
+            if (sonuc.isNotEmpty)
+  ListeKarti(children: [
+              for (final ders in sonuc)
+                ListTile(
+                  leading: const SimgeRozeti(Icons.menu_book_outlined),
                   title: Text(ders.ad),
-                  subtitle: Text(ders.kategori, maxLines: 1),
+                  subtitle: Text(ders.kategori),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _dersAc(ders),
                 ),
-              )),
+            ]),
           ] else ...[
-            _baslik('Konu klasörleri', aciklama: 'İstediğin konudan çalışmaya başla.'),
-            for (var i = 0; i < _klasorler.length; i++)
-              Padding(padding: const EdgeInsets.only(bottom: 10), child: Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => _klasorAc(_klasorler[i]),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    child: Row(children: [
-                      Container(
-                        width: 36, height: 36,
-                        decoration: BoxDecoration(
-                          color: renk.primaryContainer,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(_klasorler[i].ikon, size: 19, color: renk.onPrimaryContainer),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(_klasorler[i].baslik, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                          const SizedBox(height: 3),
-                          Text(_klasorler[i].aciklama,
-                            style: TextStyle(color: renk.onSurfaceVariant, fontSize: 12)),
-                          const SizedBox(height: 4),
-                          Text('${TecvidEkrani.kurallar.where((d) => _klasorler[i].kategoriler.contains(d.kategori)).length} ders',
-                            style: TextStyle(color: renk.primary, fontWeight: FontWeight.w600, fontSize: 12)),
-                        ],
-                      )),
-                      const Icon(Icons.chevron_right_rounded),
-                    ]),
-                  ),
+            _baslik('Konular'),
+            ListeKarti(children: [
+              for (final k in _klasorler)
+                ListTile(
+                  leading: SimgeRozeti(k.ikon),
+                  title: Text(k.baslik,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(k.aciklama),
+                  trailing: Text(
+                      '${TecvidEkrani.kurallar.where((d) => k.kategoriler.contains(d.kategori)).length} ders',
+                      style: TextStyle(color: renk.onSurfaceVariant)),
+                  onTap: () => _klasorAc(k),
                 ),
-              )),
+            ]),
             if (kaydedilenDersler.isNotEmpty) ...[
-              _baslik('Kaydedilen dersler', aciklama: 'Tekrar etmek için işaretlediklerin'),
+              _baslik('Kaydettikleriniz'),
+            ListeKarti(children: [
               for (final ders in kaydedilenDersler)
-                Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.bookmark_rounded, color: kAltin),
-                    title: Text(ders.ad),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => _dersAc(ders),
-                  ),
-                )),
+                ListTile(
+                  leading: const SimgeRozeti(Icons.bookmark_rounded),
+                  title: Text(ders.ad),
+                  subtitle: Text(ders.kategori),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => _dersAc(ders),
+                ),
+            ]),
             ],
-            _baslik('Ek kaynaklar'),
-            Card(child: ListTile(
-              leading: const Icon(Icons.auto_stories_rounded, color: kAltin),
-              title: const Text('Cezerî Mukaddime'),
-              subtitle: const Text('Arapça metin ve Türkçe açıklama'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const CezeriEkrani())),
-            )),
-            const SizedBox(height: 8),
-            Card(child: ListTile(
-              leading: const Icon(Icons.rule_rounded),
-              title: const Text('Tecvid İlkeleri'),
-              subtitle: const Text('Arapça ifade ve Türkçe açıklama'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const TecvidIlkeleriEkrani())),
-            )),
+            _baslik('Kaynaklar'),
+            ListeKarti(children: [
+              ListTile(
+                leading: const SimgeRozeti(Icons.auto_stories_rounded),
+                title: const Text('Cezerî Mukaddime'),
+                subtitle: const Text('Arapça metin ve Türkçe açıklama'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(context,
+                    MaterialPageRoute(builder: (_) => const CezeriEkrani())),
+              ),
+              ListTile(
+                leading: const SimgeRozeti(Icons.rule_rounded),
+                title: const Text('Tecvid ilkeleri'),
+                subtitle: const Text('Kuralların Arapça ifadesi'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) => const TecvidIlkeleriEkrani())),
+              ),
+            ]),
           ],
-          const SizedBox(height: 12),
-          Text('Tecvid dersleri öğretim amaçlıdır. Telaffuz ve kıraat için hocanızla çalışın.',
-            textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: renk.onSurfaceVariant)),
+          const DipNot('Dersler öğretim amaçlıdır. Telaffuz için hocanızla çalışın.'),
         ],
       ),
     );
@@ -333,49 +291,40 @@ class _TecvidKlasorSayfasi extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final renk = Theme.of(context).colorScheme;
     final dersler = TecvidEkrani.kurallar.where((k) =>
         klasor.kategoriler.contains(k.kategori)).toList();
     return Scaffold(
       appBar: AppBar(title: Text(klasor.baslik)),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 28), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(color: renk.primaryContainer,
-            borderRadius: BorderRadius.circular(18)),
-          child: Row(children: [
-            Icon(klasor.ikon, size: 23, color: renk.onPrimaryContainer),
-            const SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(klasor.baslik, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700,
-                  color: renk.onPrimaryContainer)),
-              const SizedBox(height: 4),
-              Text('${dersler.length} ders · ${klasor.aciklama}',
-                  style: TextStyle(color: renk.onPrimaryContainer)),
-            ])),
-          ]),
-        ),
-        const SizedBox(height: 18),
-        for (var i = 0; i < dersler.length; i++) ...[
-          if (i == 0 || dersler[i].kategori != dersler[i - 1].kategori)
-            Padding(padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
-              child: Text(dersler[i].kategori,
-                style: Theme.of(context).textTheme.titleMedium)),
-          Card(child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: renk.primaryContainer,
-              child: Text('${i + 1}', style: TextStyle(color: renk.onPrimaryContainer)),
-            ),
-            title: Text(dersler[i].ad, style: const TextStyle(fontWeight: FontWeight.w600)),
-            subtitle: const Text('Açıklama, Arapça örnek ve çalışma notu'),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-              builder: (_) => _TecvidDersDetay(ders: dersler[i]),
-            )),
-          )),
-          const SizedBox(height: 8),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          for (final kategori in klasor.kategoriler)
+            if (dersler.any((d) => d.kategori == kategori)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
+                child: Text(kategori,
+                    style: Theme.of(context).textTheme.titleMedium),
+              ),
+              ListeKarti(children: [
+                for (final d in dersler.where((d) => d.kategori == kategori))
+                  ListTile(
+                    title: Text(d.ad,
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text(d.tanim,
+                        maxLines: 2, overflow: TextOverflow.ellipsis),
+                    trailing: Text(d.ornek,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                            fontFamily: kMushafFontu,
+                            fontSize: 20,
+                            color: Theme.of(context).colorScheme.primary)),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => _TecvidDersDetay(ders: d))),
+                  ),
+              ]),
+            ],
         ],
-      ]),
+      ),
     );
   }
 }
@@ -415,7 +364,7 @@ class _TecvidDersDetayState extends State<_TecvidDersDetay> {
     final ders = widget.ders;
     final renk = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Tecvid dersi'), actions: [
+      appBar: AppBar(title: const Text('Ders'), actions: [
         IconButton(
           tooltip: _kaydedildi ? 'Kaydedilenlerden çıkar' : 'Dersi kaydet',
           icon: Icon(_kaydedildi ? Icons.bookmark_rounded : Icons.bookmark_border_rounded),
@@ -423,24 +372,11 @@ class _TecvidDersDetayState extends State<_TecvidDersDetay> {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(18), children: [
-        Text(ders.kategori, style: TextStyle(color: renk.primary, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        Text(ders.ad, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-        const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(color: kKagitRengi,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: kAltin.withOpacity(.4))),
-          child: Column(children: [
-            const Text('ARAPÇA ÖRNEK', style: TextStyle(
-              letterSpacing: 1, color: kYesil, fontWeight: FontWeight.w700, fontSize: 11)),
-            const SizedBox(height: 12),
-            SelectableText(ders.ornek, textDirection: TextDirection.rtl,
-              textAlign: TextAlign.center, style: TextStyle(
-                fontFamily: kMushafFontu, fontSize: 30, color: kKagitYazisi, height: 1.8)),
-          ]),
-        ),
+        Text(ders.ad, style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 4),
+        Text(ders.kategori, style: TextStyle(color: renk.onSurfaceVariant)),
+        const SizedBox(height: 16),
+        AyetKutusu(ders.ornek, boyut: 34),
         const SizedBox(height: 20),
         Card(child: Padding(padding: const EdgeInsets.all(18), child:
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

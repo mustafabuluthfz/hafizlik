@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
+import '../bulmaca/sureler.dart';
 import 'quran_veri.dart';
 
 enum HifzSoruTuru { sayfaBasi, sayfaOrtasi, sayfaSonu, rastgele }
@@ -43,9 +44,12 @@ class _GelismisHifzSinaviEkraniState extends State<GelismisHifzSinaviEkrani> {
     for (var i = 0; i < _tum.length - 1; i++) {
       if ((_tum[i].sure == _tum[i + 1].sure && _tum[i + 1].numara == _tum[i].numara + 1) || _tum[i + 1].sure == _tum[i].sure + 1 && _tum[i + 1].numara == 1) adaylar.add(i);
     }
+    final sayfalar = <int, List<Ayet>>{};
+    for (final a in _tum) {
+      (sayfalar[a.sayfa] ??= []).add(a);
+    }
     final filtre = adaylar.where((i) {
-      final sayfaAyetleri = _tum.where((a) => a.sayfa == _tum[i].sayfa).toList();
-      if (sayfaAyetleri.isEmpty) return false;
+      final sayfaAyetleri = sayfalar[_tum[i].sayfa]!;
       return switch (tur) {
         HifzSoruTuru.sayfaBasi => _tum[i].numara == sayfaAyetleri.first.numara && _tum[i].sure == sayfaAyetleri.first.sure,
         HifzSoruTuru.sayfaOrtasi => _tum[i].sure == sayfaAyetleri[sayfaAyetleri.length ~/ 2].sure && _tum[i].numara == sayfaAyetleri[sayfaAyetleri.length ~/ 2].numara,
@@ -80,44 +84,99 @@ class _GelismisHifzSinaviEkraniState extends State<GelismisHifzSinaviEkrani> {
     else setState(() { _index++; _secim = null; });
   }
 
+  bool _ayni(Ayet a, Ayet b) => a.sure == b.sure && a.numara == b.numara;
+
+  String _ad(Ayet a) => '${sureler[a.sure - 1].trAd}, ${a.numara}. ayet';
+
   @override
-  Widget build(BuildContext context) {
-    if (_yukleniyor) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    if (_sorular.isEmpty) return Scaffold(appBar: AppBar(title: const Text('Gelişmiş hafızlık sınavı')), body: _secimEkrani());
-    if (_bitti) return Scaffold(appBar: AppBar(title: const Text('Sınav sonucu')), body: Center(child: Card(margin: const EdgeInsets.all(24), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-      const Icon(Icons.emoji_events, size: 32, color: Colors.amber), const SizedBox(height: 12), const Text('Sınav tamamlandı', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-      Text('$_dogru doğru · $_yanlis yanlış'), Text('Başarı: %${(_dogru * 100 / _sorular.length).round()}', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-      const SizedBox(height: 16), FilledButton(onPressed: () => setState(() { _sorular = []; _bitti = false; }), child: const Text('Başka sınav seç')),
-      TextButton(onPressed: () => _sinavBaslat(_tur), child: const Text('Aynı türde tekrar çöz')),
-    ])))));
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+            title: Text(_sorular.isEmpty ? 'Hıfz sınavları' : _turAdi)),
+        body: _yukleniyor
+            ? const Center(child: CircularProgressIndicator())
+            : _sorular.isEmpty
+                ? _secimEkrani()
+                : _bitti
+                    ? SinavSonucu(
+                        dogru: _dogru,
+                        toplam: _sorular.length,
+                        onTekrar: () => _sinavBaslat(_tur),
+                        digerYazisi: 'Başka sınav seç',
+                        onDiger: () => setState(() {
+                          _sorular = [];
+                          _bitti = false;
+                        }),
+                      )
+                    : _soruEkrani(),
+      );
+
+  Widget _soruEkrani() {
     final s = _sorular[_index];
-    return Scaffold(appBar: AppBar(title: Text('$_turAdi · ${_index + 1}/${_sorular.length}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        LinearProgressIndicator(value: (_index + 1) / _sorular.length), const SizedBox(height: 16),
-        Text('Gösterilen ayetten sonra hangi ayet gelir?', style: Theme.of(context).textTheme.titleLarge), const SizedBox(height: 10),
-        Card(child: Padding(padding: const EdgeInsets.all(20), child: Column(children: [Text(s.once.metin, textDirection: TextDirection.rtl, textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Amiri', fontSize: 28, height: 2)), const SizedBox(height: 8), Text('${s.once.sure}. sure · ${s.once.numara}. ayet · Mushaf sayfası ${s.once.sayfa}')]))),
-        const SizedBox(height: 12),
-        for (var i = 0; i < s.secenekler.length; i++) Card(child: ListTile(
-          title: Text(s.secenekler[i].metin, textDirection: TextDirection.rtl, textAlign: TextAlign.right, style: const TextStyle(fontFamily: 'Amiri', fontSize: 22, height: 1.8)),
-          subtitle: _secim == null ? null : Text('${s.secenekler[i].sure}. sure · ${s.secenekler[i].numara}. ayet'),
-          trailing: _secim == null ? null : (s.secenekler[i].sure == s.dogru.sure && s.secenekler[i].numara == s.dogru.numara ? const Icon(Icons.check_circle, color: Colors.green) : _secim == i ? const Icon(Icons.cancel, color: Colors.red) : null),
-          onTap: () => _cevapla(i),
-        )),
-        if (_secim != null) FilledButton.icon(onPressed: _sonraki, icon: const Icon(Icons.arrow_forward), label: Text(_index == _sorular.length - 1 ? 'Sonucu gör' : 'Sonraki soru')),
-        const SizedBox(height: 10), Text('Doğru: $_dogru · Yanlış: $_yanlis', textAlign: TextAlign.center),
-      ]));
+    return SinavDuzeni(
+      key: ValueKey(_index),
+      soruNo: _index + 1,
+      toplam: _sorular.length,
+      dogru: _dogru,
+      yanlis: _yanlis,
+      soru: 'Bu ayetten sonra hangisi gelir?',
+      govde: AyetKutusu(s.once.metin,
+          alt: '${_ad(s.once)} · Sayfa ${s.once.sayfa}'),
+      secenekler: [
+        for (var i = 0; i < s.secenekler.length; i++)
+          SecenekKarti(
+            metin: s.secenekler[i].metin,
+            arapca: true,
+            alt: _secim == null ? null : _ad(s.secenekler[i]),
+            durum: _secim == null
+                ? SecenekDurumu.acik
+                : _ayni(s.secenekler[i], s.dogru)
+                    ? SecenekDurumu.dogru
+                    : _secim == i
+                        ? SecenekDurumu.yanlis
+                        : SecenekDurumu.diger,
+            onTap: () => _cevapla(i),
+          ),
+      ],
+      devamYazisi:
+          _index == _sorular.length - 1 ? 'Sonucu gör' : 'Sonraki soru',
+      onDevam: _secim == null ? null : _sonraki,
+    );
   }
 
-  Widget _secimEkrani() => ListView(padding: const EdgeInsets.all(16), children: [
-    const Text('Sınav türünü seçin. Uygulama seçilen konuma göre bir ayet gösterir; siz de ardından gelen ayeti ezberinizden bulursunuz.', style: TextStyle(fontSize: 15)),
-    const SizedBox(height: 16),
-    _modKart('Sayfa başından', 'Her sayfanın başlangıç bölümünden soru', Icons.vertical_align_top, HifzSoruTuru.sayfaBasi),
-    _modKart('Sayfa ortasından', 'Sayfanın orta bölümünden soru', Icons.vertical_align_center, HifzSoruTuru.sayfaOrtasi),
-    _modKart('Sayfa sonundan', 'Sayfanın son ayetinden soru', Icons.vertical_align_bottom, HifzSoruTuru.sayfaSonu),
-    _modKart('Rastgele ayet', 'Kur’an genelinden rastgele devam soruları', Icons.shuffle, HifzSoruTuru.rastgele),
-  ]);
-
-  Widget _modKart(String baslik, String aciklama, IconData ikon, HifzSoruTuru tur) => Card(child: ListTile(leading: Icon(ikon, color: Colors.teal), title: Text(baslik, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(aciklama), trailing: const Icon(Icons.chevron_right), onTap: () => _sinavBaslat(tur)));
+  Widget _secimEkrani() => ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Text('Sorular nereden gelsin?',
+              style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 16),
+          ListeKarti(children: [
+            for (final (tur, ikon, ad, aciklama) in const [
+              (HifzSoruTuru.sayfaBasi, Icons.vertical_align_top_rounded,
+                  'Sayfa başları', 'Her sayfanın ilk ayetinden devam'),
+              (HifzSoruTuru.sayfaOrtasi, Icons.vertical_align_center_rounded,
+                  'Sayfa ortaları', 'Sayfanın ortasındaki ayetten devam'),
+              (HifzSoruTuru.sayfaSonu, Icons.vertical_align_bottom_rounded,
+                  'Sayfa sonları', 'Sonraki sayfaya geçiş'),
+              (HifzSoruTuru.rastgele, Icons.shuffle_rounded, 'Karışık',
+                  'Kur’an’ın her yerinden'),
+            ])
+              ListTile(
+                leading: SimgeRozeti(ikon),
+                title: Text(ad,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(aciklama),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => _sinavBaslat(tur),
+              ),
+          ]),
+          const DipNot('Her sınav 10 sorudur.'),
+        ],
+      );
 }
 
-class _HifzSoru { final Ayet once; final Ayet dogru; final List<Ayet> secenekler; const _HifzSoru(this.once, this.dogru, this.secenekler); }
+class _HifzSoru {
+  final Ayet once;
+  final Ayet dogru;
+  final List<Ayet> secenekler;
+  const _HifzSoru(this.once, this.dogru, this.secenekler);
+}

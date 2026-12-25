@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../hafizlik/hafizlik_sira.dart';
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
+import '../ortak/ikonlar.dart';
 
 /// Sayfa notları: her sayfaya kısa bir not (hatırlatma, tekrar notu vb.).
 class NotlarEkrani extends StatefulWidget {
@@ -75,12 +76,20 @@ class _NotlarEkraniState extends State<NotlarEkrani> {
     if (sonuc != true) return;
     final hedefSayfa = sayfa ?? int.tryParse(sayfaKontrol.text.trim());
     final not = metinKontrol.text.trim();
-    if (hedefSayfa == null || hedefSayfa < 1 || hedefSayfa > HafizlikSira.toplamSayfa) return;
+    if (hedefSayfa == null || hedefSayfa < 1 || hedefSayfa > HafizlikSira.toplamSayfa) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('1 ile 604 arasında bir sayfa yazın.')));
+      }
+      return;
+    }
     setState(() {
       if (not.isEmpty) {
         _notlar.remove(hedefSayfa);
       } else {
-        _notlar[hedefSayfa] = not;
+        // Aynı sayfaya eklenen yeni not, eskisini silmesin.
+        final eski = sayfa == null ? _notlar[hedefSayfa] : null;
+        _notlar[hedefSayfa] = eski == null ? not : '$eski\n$not';
       }
     });
     await _kaydet();
@@ -97,36 +106,46 @@ class _NotlarEkraniState extends State<NotlarEkrani> {
         label: const Text('Not ekle'),
       ),
       body: sirali.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Henüz not yok. Sayfalara tekrar hatırlatmaları, zor kelimeler veya kendi notlarınızı ekleyebilirsiniz.',
-                  textAlign: TextAlign.center,
-                ),
-              ),
+          ? const BosDurum(
+              ikon: AppIkonlari.notlar,
+              baslik: 'Henüz not yok',
+              aciklama:
+                  'Takıldığınız yerleri veya hocanızın uyarılarını sayfa sayfa yazın.',
             )
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+          : ListView.builder(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
               itemCount: sirali.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
               itemBuilder: (context, i) {
                 final s = sirali[i];
-                return Card(
+                return ListeKartiSatiri(
+                  sira: i,
+                  toplam: sirali.length,
                   child: ListTile(
                     onTap: () => _duzenle(sayfa: s, metin: _notlar[s]),
-                    leading: CircleAvatar(
-                      backgroundColor: kAltinAcik.withOpacity(0.5),
-                      child: Text('$s',
-                          style: const TextStyle(fontSize: 12, color: kYesil)),
-                    ),
-                    title: Text('Sayfa $s · ${HafizlikSira.cuzOf(s)}. cüz'),
-                    subtitle: Text(_notlar[s]!, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    leading: NumaraRozeti('$s'),
+                    title: Text(_notlar[s]!,
+                        maxLines: 3, overflow: TextOverflow.ellipsis),
+                    subtitle: Text('Sayfa $s · ${HafizlikSira.cuzOf(s)}. cüz'),
                     trailing: IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      tooltip: 'Notu sil',
+                      icon: const Icon(AppIkonlari.sil),
                       onPressed: () async {
+                        final eski = _notlar[s]!;
                         setState(() => _notlar.remove(s));
                         await _kaydet();
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content: const Text('Not silindi'),
+                          action: SnackBarAction(
+                            label: 'Geri al',
+                            onPressed: () async {
+                              if (mounted) {
+                                setState(() => _notlar[s] = eski);
+                                await _kaydet();
+                              }
+                            },
+                          ),
+                        ));
                       },
                     ),
                   ),

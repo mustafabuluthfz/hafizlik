@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ortak/bilesenler.dart';
 import '../ortak/uygulama.dart';
 import '../hafizlik/quran_veri.dart';
-import '../ortak/tema.dart';
-import '../ortak/mushaf.dart';
 import 'ek_dualar.dart';
 
 /// Ayet metinleri uygulamadaki Mushaf'tan okunur. Türkçe karşılıklar,
@@ -116,21 +115,13 @@ class _DualarEkraniState extends State<DualarEkrani> {
         return SafeArea(child: FractionallySizedBox(heightFactor: .83,
           child: Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(d.kategori, style: TextStyle(color: cs.primary, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
               Text(d.ad, style: Theme.of(c).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 4),
-              Text(d.kaynak, style: TextStyle(color: cs.onSurfaceVariant)),
+              Text('${d.kategori} · ${d.kaynak}', style: TextStyle(color: cs.onSurfaceVariant)),
               const SizedBox(height: 16),
               Expanded(child: SingleChildScrollView(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Container(padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(color: cs.primaryContainer.withOpacity(.38),
-                      borderRadius: BorderRadius.circular(20)),
-                    child: SelectableText(d.arapca.isEmpty
-                      ? 'Arapça metin yüklenemedi. İnternetsiz Mushaf verisini kontrol edin.' : d.arapca,
-                      textDirection: TextDirection.rtl, textAlign: TextAlign.center,
-                      style: TextStyle(fontFamily: kMushafFontu, fontSize: 28, height: 2.0, color: cs.onSurface))),
+                  AyetKutusu(d.arapca.isEmpty ? '…' : d.arapca, boyut: 28),
                   const SizedBox(height: 18),
                   Text(d.ozettir ? 'Kısa anlam özeti' : 'Türkçe anlamı',
                     style: Theme.of(c).textTheme.titleSmall?.copyWith(color: cs.primary, fontWeight: FontWeight.w800)),
@@ -163,7 +154,7 @@ class _DualarEkraniState extends State<DualarEkrani> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Dua Kütüphanesi')),
+      appBar: AppBar(title: const Text('Dualar')),
       body: FutureBuilder<Map<String, String>>(
         future: _ayetler,
         builder: (context, snap) {
@@ -174,74 +165,104 @@ class _DualarEkraniState extends State<DualarEkrani> {
                 ? _favoriler.contains(d.id) : d.kategori == _kategori)) &&
               (q.isEmpty || aramaMetni('${d.ad} ${d.kaynak} ${d.anlam}').contains(q))).toList();
           return CustomScrollView(slivers: [
-            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+            SliverToBoxAdapter(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Container(padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(gradient: LinearGradient(colors: [cs.primary,
-                    const Color(0xFF276E60)]), borderRadius: BorderRadius.circular(24)),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Icon(Icons.auto_stories_rounded, color: Color(0xFFF5DC9B), size: 30),
-                    const SizedBox(height: 12),
-                    const Text('Her gün bir dua', style: TextStyle(color: Colors.white,
-                      fontSize: 23, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    Text('${tumu.length} dua ve ayet • ${_favoriler.length} kayıtlı içerik',
-                      style: const TextStyle(color: Colors.white70)),
-                  ])),
-                const SizedBox(height: 16),
-                TextField(controller: _arama, onChanged: (_) => setState(() {}),
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded),
-                    hintText: 'Dua veya kaynak ara', suffixIcon: Icon(Icons.tune_rounded))),
-                const SizedBox(height: 12),
-                SizedBox(height: 44, child: ListView(scrollDirection: Axis.horizontal,
-                  children: [for (final k in _kategoriListesi)
-                    Padding(padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(label: Text(k), selected: _kategori == k,
-                        onSelected: (_) => setState(() => _kategori = k))),
-                  ])),
-                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: TextField(
+                    controller: _arama,
+                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: 'Dua ara',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: q.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Aramayı temizle',
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => setState(_arama.clear)),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 52,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    children: [
+                      for (final k in _kategoriListesi)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            label: Text(k),
+                            showCheckmark: false,
+                            selected: _kategori == k,
+                            onSelected: (_) => setState(() => _kategori = k),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 if (snap.connectionState != ConnectionState.done)
                   const LinearProgressIndicator(minHeight: 2),
                 if (snap.hasError)
-                  const Padding(padding: EdgeInsets.all(8),
-                    child: Text('Mushaf ayetleri yüklenemedi; diğer duaları görüntüleyebilirsiniz.')),
-              ]))),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 16),
+                    child: Text('Ayetler yüklenemedi; diğer dualara bakabilirsiniz.'),
+                  ),
+              ]),
+            ),
             if (secilen.isEmpty)
-              const SliverFillRemaining(hasScrollBody: false,
-                child: Center(child: Text('Bu bölümde eşleşen dua bulunamadı.')))
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: BosDurum(
+                  ikon: _kategori == 'Favorilerim'
+                      ? Icons.bookmark_border_rounded
+                      : Icons.search_rounded,
+                  baslik: _kategori == 'Favorilerim'
+                      ? 'Henüz kaydettiğiniz dua yok'
+                      : 'Eşleşen dua bulunamadı',
+                  aciklama: _kategori == 'Favorilerim'
+                      ? 'Bir duayı kaydetmek için yanındaki simgeye dokunun.'
+                      : null,
+                ),
+              )
             else
-              SliverPadding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 30),
-                sliver: SliverList.builder(itemCount: secilen.length,
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                sliver: SliverList.builder(
+                  itemCount: secilen.length,
                   itemBuilder: (context, i) {
                     final d = secilen[i];
                     final fav = _favoriler.contains(d.id);
-                    return Padding(padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(clipBehavior: Clip.antiAlias, child: InkWell(
+                    return ListeKartiSatiri(
+                      sira: i,
+                      toplam: secilen.length,
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
                         onTap: () => _ayrintiGoster(d),
-                        child: Padding(padding: const EdgeInsets.all(16), child:
-                          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Container(padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(color: cs.primaryContainer,
-                                borderRadius: BorderRadius.circular(14)),
-                              child: Icon(Icons.menu_book_rounded, color: cs.primary)),
-                            const SizedBox(width: 12),
-                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(d.ad, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 5),
-                              Text(d.kategori, style: TextStyle(color: cs.primary, fontSize: 12)),
-                              const SizedBox(height: 5),
-                              Text(d.kaynak, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
-                              const SizedBox(height: 8),
-                              Text(d.anlam, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: cs.onSurfaceVariant)),
-                            ])),
-                            IconButton(tooltip: fav ? 'Favoriden çıkar' : 'Favoriye ekle',
-                              icon: Icon(fav ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
-                                color: fav ? cs.primary : cs.onSurfaceVariant),
-                              onPressed: () => _favoriDegistir(d.id)),
-                          ]))),
-                      ));
-                  })),
+                        title: Text(d.ad,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(d.anlam,
+                              maxLines: 2, overflow: TextOverflow.ellipsis),
+                        ),
+                        trailing: IconButton(
+                          tooltip: fav ? 'Kaydı kaldır' : 'Kaydet',
+                          icon: Icon(
+                              fav
+                                  ? Icons.bookmark_rounded
+                                  : Icons.bookmark_outline_rounded,
+                              color: fav ? cs.primary : cs.onSurfaceVariant),
+                          onPressed: () => _favoriDegistir(d.id),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
           ]);
         },
       ),

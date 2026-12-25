@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ortak/bilesenler.dart';
 import '../ortak/uygulama.dart';
 import '../ortak/mushaf.dart';
-import '../ortak/tema.dart';
 import '../ortak/ikonlar.dart';
 
 class EsmaIsmi {
@@ -182,53 +182,96 @@ class _EsmaulHusnaEkraniState extends State<EsmaulHusnaEkrani> {
       (q.isEmpty || aramaMetni(e.okunus).contains(q) ||
         aramaMetni(e.anlam).contains(q) || e.arapca.contains(_ara.trim()) || '${e.no}' == q)).toList();
     return Scaffold(
-      appBar: AppBar(title: const Text('Esmaül Hüsna')),
+      appBar: AppBar(
+        title: const Text('Esmaül Hüsna'),
+        actions: [
+          IconButton(
+            tooltip: _yalnizFavoriler ? 'Tümünü göster' : 'Yalnızca favoriler',
+            isSelected: _yalnizFavoriler,
+            icon: const Icon(Icons.favorite_border_rounded),
+            selectedIcon: const Icon(Icons.favorite_rounded),
+            onPressed: () =>
+                setState(() => _yalnizFavoriler = !_yalnizFavoriler),
+          ),
+        ],
+      ),
       body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Container(width: double.infinity, padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [kYesil, kYesilAcik]),
-                borderRadius: BorderRadius.circular(20)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Icon(Icons.auto_awesome_rounded, color: kAltinAcik, size: 24),
-                const SizedBox(height: 5),
-                const Text('99 güzel isim', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 21)),
-                Text('${_favoriler.length} favori • Bir isme dokunarak ayrıntısını inceleyin',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              ])),
-            const SizedBox(height: 12),
-            TextField(onChanged: (v) => setState(() => _ara = v),
-              decoration: const InputDecoration(hintText: 'İsim, anlam veya Arapça kelime ara',
-                prefixIcon: Icon(AppIkonlari.arama, size: 19))),
-            const SizedBox(height: 8),
-            FilterChip(label: const Text('Yalnızca favorilerim'),
-              avatar: Icon(Icons.favorite_rounded, size: 17, color: cs.primary),
-              selected: _yalnizFavoriler,
-              onSelected: (v) => setState(() => _yalnizFavoriler = v)),
-          ])),
-        Expanded(child: liste.isEmpty
-          ? const Center(child: Text('Bu aramayla eşleşen isim bulunamadı.'))
-          : ListView.separated(padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              itemCount: liste.length, separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, i) {
-                final e = liste[i];
-                return Card(child: ListTile(onTap: () => _ayrinti(e),
-                  leading: CircleAvatar(radius: 18, backgroundColor: kAltinAcik,
-                    child: Text('${e.no}', style: const TextStyle(color: kYesil, fontWeight: FontWeight.w700))),
-                  title: Text(e.okunus, style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(e.anlam, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(e.arapca, textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: kMushafFontu, fontSize: 23, color: cs.primary)),
-                    const SizedBox(width: 6),
-                    IconButton(tooltip: 'Favori', icon: Icon(_favoriler.contains(e.no)
-                      ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                      size: 20, color: _favoriler.contains(e.no) ? const Color(0xFFA34D63) : cs.onSurfaceVariant),
-                      onPressed: () => _favoriDegistir(e)),
-                  ])),
-                );
-              })),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: TextField(
+            onChanged: (v) => setState(() => _ara = v),
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+              hintText: 'İsim veya anlam ara',
+              prefixIcon: Icon(AppIkonlari.arama),
+            ),
+          ),
+        ),
+        Expanded(
+          child: liste.isEmpty
+              ? BosDurum(
+                  ikon: _yalnizFavoriler
+                      ? Icons.favorite_border_rounded
+                      : AppIkonlari.arama,
+                  baslik: _yalnizFavoriler
+                      ? 'Henüz favoriniz yok'
+                      : 'Eşleşen isim bulunamadı',
+                )
+              : LayoutBuilder(
+                  builder: (context, k) => GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: k.maxWidth > 610 ? 3 : 2,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                      mainAxisExtent: 156 *
+                          MediaQuery.textScalerOf(context)
+                              .scale(1)
+                              .clamp(1.0, 1.6),
+                    ),
+                    itemCount: liste.length,
+                    itemBuilder: (context, i) {
+                      final e = liste[i];
+                      return Card(
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => _ayrinti(e),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                FittedBox(
+                                  child: Text(e.arapca,
+                                      textDirection: TextDirection.rtl,
+                                      style: TextStyle(
+                                          fontFamily: kMushafFontu,
+                                          fontSize: 30,
+                                          height: 1.7,
+                                          color: cs.primary)),
+                                ),
+                                Text('${e.no}. ${e.okunus}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700)),
+                                const SizedBox(height: 2),
+                                Text(e.anlam.split(' · ').last,
+                                    maxLines: 2,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: cs.onSurfaceVariant)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+        ),
       ]),
     );
   }

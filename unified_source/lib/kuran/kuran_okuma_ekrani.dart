@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,10 +10,11 @@ import 'kitap_sayfa_cevirici.dart';
 import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
 import '../ortak/ilerleme_depo.dart';
+import '../ortak/bilesenler.dart';
+import '../ortak/ekran_acik.dart';
 import '../ortak/mushaf.dart';
 import '../ses/ses_cubugu.dart';
 import '../ortak/tema.dart';
-import '../ortak/ikonlar.dart';
 
 /// Tüm Kur'an'ı mushaf sayfa sayfa okutur.
 /// - İki parmakla sayfayı büyütüp küçültebilir, büyütünce kaydırabilirsiniz.
@@ -35,6 +37,9 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
   final AudioPlayer _cevirmeSesi = AudioPlayer(handleInterruptions: false);
   bool _cevirmeSesiAcik = true;
   bool _cevirmeSesiHazir = false;
+  bool _tamEkran = false;
+  Set<int> _yerImleri = {};
+  String _sureAdi = '';
 
   static int _sinirla(int v) {
     if (v < 1) return 1;
@@ -50,6 +55,11 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
     _sesTercihiniYukle();
     _sayfaSesiniHazirla();
     if (widget.baslangicSayfa == null) _sonKalinanaGit();
+    _baslikYukle();
+    OkumaKaydi.yerImleri().then((l) {
+      if (mounted) setState(() => _yerImleri = l.toSet());
+    });
+    ekraniAcikTut(true);
   }
 
   Future<void> _sesTercihiniYukle() async {
@@ -94,7 +104,7 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
   Future<void> _yerImiDegistir() async {
     final eklendi = await OkumaKaydi.yerImiDegistir(_sayfa);
     if (!mounted) return;
-    setState(() {});
+    setState(() => eklendi ? _yerImleri.add(_sayfa) : _yerImleri.remove(_sayfa));
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text(eklendi
           ? 'Sayfa $_sayfa yer imlerine eklendi'
@@ -111,24 +121,35 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
       showDragHandle: true,
       builder: (sheetContext) {
         if (liste.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Henüz yer imi yok. Üstteki yer imi simgesiyle ekleyebilirsiniz.'),
+          return const SizedBox(
+            height: 240,
+            child: BosDurum(
+              ikon: Icons.bookmark_border_rounded,
+              baslik: 'Henüz yer imi yok',
+              aciklama: 'Kaldığınız sayfayı üstteki yer imi simgesiyle saklayın.',
+            ),
           );
         }
         return ListView(
           shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
           children: [
-            for (final p in liste)
-              ListTile(
-                leading: const Icon(AppIkonlari.yerImi, color: kAltin),
-                title: Text('Sayfa $p'),
-                subtitle: Text('${HafizlikSira.cuzOf(p)}. Cüz'),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _git(p);
-                },
-              ),
+            Text('Yer imlerim',
+                style: Theme.of(sheetContext).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            ListeKarti(children: [
+              for (final p in liste)
+                ListTile(
+                  leading: NumaraRozeti('$p'),
+                  title: Text('Sayfa $p'),
+                  subtitle: Text('${HafizlikSira.cuzOf(p)}. cüz'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _git(p);
+                  },
+                ),
+            ]),
           ],
         );
       },
@@ -138,6 +159,8 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
   @override
   void dispose() {
     _cevirmeSesi.dispose();
+    ekraniAcikTut(false);
+    if (_tamEkran) SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
@@ -147,7 +170,54 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
     if (sesli) _sayfaSesiniCal();
     setState(() { _sayfa = hedef; _seciliAyet = null; });
     OkumaKaydi.sonSayfaKaydet(hedef);
+    _baslikYukle();
   }
+
+  Future<void> _baslikYukle() async {
+    final sayfa = _sayfa;
+    final a = await QuranVeri.sayfa(sayfa);
+    if (!mounted || sayfa != _sayfa || a.isEmpty) return;
+    final ilk = sureler[a.first.sure - 1].trAd, son = sureler[a.last.sure - 1].trAd;
+    setState(() => _sureAdi = ilk == son ? ilk : '$ilk – $son');
+  }
+
+  void _tamEkranDegistir() {
+    setState(() => _tamEkran = !_tamEkran);
+    SystemChrome.setEnabledSystemUIMode(
+        _tamEkran ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge);
+  }
+
+  Future<void> _yaziBoyutunuAc() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: ValueListenableBuilder<double>(
+              valueListenable: kMushafYaziBoyutu,
+              builder: (c, boyut, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Yazı boyutu', style: Theme.of(c).textTheme.titleLarge),
+                  Slider(
+                    min: 20,
+                    max: 40,
+                    divisions: 10,
+                    label: '${boyut.round()}',
+                    value: boyut.clamp(20, 40).toDouble(),
+                    onChanged: (v) async {
+                      kMushafYaziBoyutu.value = v;
+                      final p = await SharedPreferences.getInstance();
+                      await p.setDouble('mushaf_yazi_boyutu', v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
 
   Future<void> _seciciyiAc() async {
     await showModalBottomSheet<void>(
@@ -174,94 +244,137 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Sayfa $_sayfa / ${HafizlikSira.toplamSayfa}'),
-        actions: [
-          IconButton(
-            tooltip: _cevirmeSesiAcik ? 'Sayfa çevirme sesini kapat' : 'Sayfa çevirme sesini aç',
-            icon: Icon(_cevirmeSesiAcik ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              size: 22),
-            onPressed: _cevirmeSesiniDegistir,
-          ),
-          IconButton(
-            tooltip: 'Yer imlerim',
-            icon: const Icon(Icons.bookmarks_rounded),
-            onPressed: _yerImleriniAc,
-          ),
-          IconButton(
-            tooltip: 'Bu sayfaya yer imi ekle',
-            icon: const Icon(Icons.bookmark_add_rounded),
-            onPressed: _yerImiDegistir,
-          ),
-          IconButton(
-            tooltip: 'Sayfa, cüz, sûre veya ayet seç',
-            icon: const Icon(Icons.search),
-            onPressed: _seciciyiAc,
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Container(
-            color: kKagitRengi,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('${HafizlikSira.cuzOf(_sayfa)}. Cüz',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: kKagitYazisi)),
-                Text('İki parmakla büyütüp küçültebilirsiniz',
-                    style: TextStyle(fontSize: 12, color: kKagitYazisi)),
-              ],
-            ),
-          ),
-          Expanded(
-            child: KitapSayfaCevirici(
-              sayfa: _sayfa,
-              toplam: HafizlikSira.toplamSayfa,
-              onSayfaIste: _git,
-              sayfaOlustur: (sayfa) => _SayfaIcerigi(
-                key: ValueKey('mushaf-sayfa-$sayfa'),
-                sayfa: sayfa,
-                seciliAyet: sayfa == _sayfa ? _seciliAyet : null,
-                onAyetSecildi: (ayet) => setState(() {
-                  _seciliAyet = ayet;
-                  _secimKimligi++;
-                }),
-              ),
-            ),
-          ),
-          SesCubugu(key: ValueKey('ses-$_sayfa'), sayfaNo: _sayfa,
-            seciliAyet: _seciliAyet, secimKimligi: _secimKimligi),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _sayfa < HafizlikSira.toplamSayfa
-                          ? () => _git(_sayfa + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                      label: const Text('Sonraki'),
-                    ),
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final isaretli = _yerImleri.contains(_sayfa);
+    return PopScope(
+      canPop: !_tamEkran,
+      onPopInvoked: (cikti) {
+        if (!cikti && _tamEkran) _tamEkranDegistir();
+      },
+      child: Scaffold(
+        appBar: _tamEkran
+            ? null
+            : AppBar(
+                title: InkWell(
+                  onTap: _seciciyiAc,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(_sureAdi.isEmpty ? 'Kur’an oku' : _sureAdi,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: t.titleMedium),
+                      Text(
+                          'Sayfa $_sayfa · ${HafizlikSira.cuzOf(_sayfa)}. cüz',
+                          style: t.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant)),
+                    ],
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _sayfa > 1 ? () => _git(_sayfa - 1) : null,
-                      icon: const Icon(Icons.chevron_right),
-                      label: const Text('Önceki'),
-                    ),
+                ),
+                actions: [
+                  IconButton(
+                    tooltip: 'Sayfa, cüz, sure veya ayet seç',
+                    icon: const Icon(Icons.search_rounded),
+                    onPressed: _seciciyiAc,
+                  ),
+                  IconButton(
+                    tooltip: isaretli ? 'Yer imini kaldır' : 'Yer imi ekle',
+                    icon: Icon(isaretli
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded),
+                    onPressed: _yerImiDegistir,
+                  ),
+                  PopupMenuButton<int>(
+                    tooltip: 'Okuma seçenekleri',
+                    onSelected: (v) => switch (v) {
+                      0 => _tamEkranDegistir(),
+                      1 => _yerImleriniAc(),
+                      2 => _yaziBoyutunuAc(),
+                      _ => _cevirmeSesiniDegistir(),
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(value: 0, child: Text('Tam ekran')),
+                      const PopupMenuItem(value: 1, child: Text('Yer imlerim')),
+                      const PopupMenuItem(value: 2, child: Text('Yazı boyutu')),
+                      CheckedPopupMenuItem(
+                          value: 3,
+                          checked: _cevirmeSesiAcik,
+                          child: const Text('Sayfa çevirme sesi')),
+                    ],
                   ),
                 ],
               ),
+        body: SafeArea(
+          top: _tamEkran,
+          bottom: false,
+          child: Column(children: [
+            Expanded(
+              child: KitapSayfaCevirici(
+                sayfa: _sayfa,
+                toplam: HafizlikSira.toplamSayfa,
+                onSayfaIste: _git,
+                sayfaOlustur: (sayfa) => _SayfaIcerigi(
+                  key: ValueKey('mushaf-sayfa-$sayfa'),
+                  sayfa: sayfa,
+                  seciliAyet: sayfa == _sayfa ? _seciliAyet : null,
+                  onAyetSecildi: (ayet) => setState(() {
+                    _seciliAyet = ayet;
+                    _secimKimligi++;
+                  }),
+                ),
+              ),
             ),
-          ),
-        ],
+            if (!_tamEkran)
+              SesCubugu(
+                  key: ValueKey('ses-$_sayfa'),
+                  sayfaNo: _sayfa,
+                  seciliAyet: _seciliAyet,
+                  secimKimligi: _secimKimligi),
+          ]),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.miniEndTop,
+        floatingActionButton: _tamEkran
+            ? FloatingActionButton.small(
+                tooltip: 'Tam ekrandan çık',
+                onPressed: _tamEkranDegistir,
+                child: const Icon(Icons.fullscreen_exit_rounded),
+              )
+            : null,
+        bottomNavigationBar: _tamEkran
+            ? null
+            : Material(
+                color: cs.surface,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(children: [
+                      // Mushaf sağdan sola okunur: sonraki sayfa soldadır.
+                      TextButton.icon(
+                        onPressed: _sayfa < HafizlikSira.toplamSayfa
+                            ? () => _git(_sayfa + 1)
+                            : null,
+                        icon: const Icon(Icons.chevron_left_rounded),
+                        label: const Text('Sonraki'),
+                      ),
+                      Expanded(
+                        child: Text('$_sayfa / ${HafizlikSira.toplamSayfa}',
+                            textAlign: TextAlign.center,
+                            style: t.bodyMedium),
+                      ),
+                      TextButton.icon(
+                        onPressed:
+                            _sayfa > 1 ? () => _git(_sayfa - 1) : null,
+                        iconAlignment: IconAlignment.end,
+                        icon: const Icon(Icons.chevron_right_rounded),
+                        label: const Text('Önceki'),
+                      ),
+                    ]),
+                  ),
+                ),
+              ),
       ),
     );
   }

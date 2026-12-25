@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ortak/bilesenler.dart';
 import '../ortak/tema.dart';
 import '../ortak/uygulama.dart';
-import '../ai/ai_hoca_ekrani.dart';
+import '../hafizlik/egitim_araclari_ekrani.dart';
+import '../namaz/namaz_ekrani.dart';
 import '../ses/okuyucu.dart';
+import '../ses/ses_kutuphanesi_ekrani.dart';
 
 class AyarlarEkrani extends StatefulWidget {
   const AyarlarEkrani({super.key});
@@ -24,7 +27,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   Future<void> _verileriSil(BuildContext context) async {
     final onay = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
       title: const Text('Veriler silinsin mi?'),
-      content: const Text('Okuma geçmişiniz, seriniz, yer imleriniz ve zikir sayaçlarınız silinir. Bu işlem geri alınamaz.'),
+      content: const Text('Okuma geçmişiniz, seriniz, yer imleriniz, notlarınız, ders sonuçlarınız ve zikir sayaçlarınız silinir. Bu işlem geri alınamaz.'),
       actions: [TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Vazgeç')), FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Sil'))],
     ));
     if (onay != true) return;
@@ -63,40 +66,192 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Ayarlar')),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Uygulama teması', style: TextStyle(fontWeight: FontWeight.w700)), const SizedBox(height: 10),
-        ValueListenableBuilder<ThemeMode>(valueListenable: kTemaModu, builder: (context, mod, _) => SizedBox(width: double.infinity, child: SegmentedButton<ThemeMode>(segments: const [ButtonSegment(value: ThemeMode.system,label:Text('Sistem')),ButtonSegment(value:ThemeMode.light,label:Text('Açık')),ButtonSegment(value:ThemeMode.dark,label:Text('Koyu'))],selected:{mod},onSelectionChanged:(s)=>_temaSec(s.first)))),
-      ]))),
-      const SizedBox(height: 12),
-      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Mushaf görünümü', style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
-        const Text('Sayfa rengi'), const SizedBox(height: 8),
-        ValueListenableBuilder<Color>(valueListenable: kMushafKagitRengi, builder: (context, secili, _) => Wrap(spacing: 10, runSpacing: 10, children: [for(var i=0;i<kKagitPaleti.length;i++) Tooltip(message:kKagitAdlari[i],child:InkWell(onTap:()=>_kagitSec(kKagitPaleti[i]),customBorder:const CircleBorder(),child:Container(width:36,height:36,decoration:BoxDecoration(color:kKagitPaleti[i],shape:BoxShape.circle,border:Border.all(color:secili.value==kKagitPaleti[i].value?kYesil:Colors.grey,width:secili.value==kKagitPaleti[i].value?3:1)),child:secili.value==kKagitPaleti[i].value?const Icon(Icons.check,size:18):null)))])),
-        const SizedBox(height:16),
-        ValueListenableBuilder<double>(valueListenable:kMushafYaziBoyutu,builder:(context,boyut,_)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Arapça yazı boyutu'),Text('${boyut.round()} px',style:const TextStyle(fontWeight:FontWeight.bold))]),Slider(min:20,max:40,divisions:10,value:boyut,onChanged:_yaziBoyutu),Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:kMushafKagitRengi.value,borderRadius:BorderRadius.circular(10)),child:Text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',textDirection:TextDirection.rtl,textAlign:TextAlign.center,style:TextStyle(fontFamily:'Amiri',fontSize:boyut)))])),
-      ]))),
-      const SizedBox(height:12),
-      Card(child: Column(children:[
-        ListTile(leading:const Icon(Icons.record_voice_over_rounded),title:const Text('Varsayılan ayet okuyucusu'),subtitle:Text(okuyucular[_okuyucuDizin].tamEtiket),trailing:const Icon(Icons.expand_more),onTap:()async{final i=await showModalBottomSheet<int>(context:context,showDragHandle:true,builder:(c)=>ListView(shrinkWrap:true,children:[const ListTile(title:Text('Ayet okuyucusu seç',style:TextStyle(fontWeight:FontWeight.bold))),for(var i=0;i<okuyucular.length;i++)ListTile(title:Text(okuyucular[i].ad),trailing:i==_okuyucuDizin?const Icon(Icons.check):null,onTap:()=>Navigator.pop(c,i))]));await _okuyucuSec(i);}),
-        const Divider(height:1),
-        const ListTile(leading:Icon(Icons.headphones_rounded),title:Text('Sesli okuma'),subtitle:Text('Ayet sesleri çevrimiçi çalınabilir; indirilen sesler Ses Kütüphanesi üzerinden çevrimdışı kullanılabilir.'),isThreeLine:true),
-      ])),
-      const SizedBox(height:12),
-      Card(child: Column(children:[
-        ListTile(leading:const Icon(Icons.auto_awesome_rounded,color:kAltin),title:const Text('Cihaz içi Hafızlık Hocası'),subtitle:const Text('İnternetsiz metin karşılaştırması ve tekrar önerileri'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const AiHocaEkrani()))),
-        const Divider(height:1),
-        ListTile(leading:const Icon(Icons.description_outlined,color:kAltin),title:const Text('Açık kaynak lisansları'),subtitle:const Text('Kur’an ses tanıma modeli ve kullanılan paketler'),onTap:()=>showLicensePage(context:context,applicationName:'Mushaf Yoldaşım',applicationVersion:kSurum)),
-        const Divider(height:1),
-        ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.red),title:const Text('Verileri sıfırla'),subtitle:const Text('Seri, yer imi, zikir ve hatim kayıtlarını siler'),onTap:()=>_verileriSil(context)),
-        const Divider(height:1),
-        const ListTile(leading:Icon(Icons.info_outline_rounded),title:Text('Mushaf Yoldaşım'),subtitle:Text('Sürüm $kSurum')),
-        const Divider(height:1),
-        const ListTile(leading:Icon(Icons.shield_outlined),title:Text('Gizlilik'),subtitle:Text('Ezber karşılaştırması ve kişisel görünüm ayarları cihazınızda saklanır. Ders Dinlet, yerel Kur’an ses tanıma modelini kullanır.'),isThreeLine:true),
-      ])),
-    ]),
-  );
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    Widget baslik(String s) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+        child: Text(s, style: t.titleMedium));
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayarlar')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        children: [
+          Text('Tema', style: t.titleMedium),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: kTemaModu,
+            builder: (context, mod, _) => SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('Telefon gibi')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Açık')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Koyu')),
+              ],
+              selected: {mod},
+              onSelectionChanged: (s) => _temaSec(s.first),
+            ),
+          ),
+          baslik('Mushaf görünümü'),
+          ValueListenableBuilder<double>(
+            valueListenable: kMushafYaziBoyutu,
+            builder: (context, boyut, _) => Column(children: [
+              AyetKutusu('بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ', boyut: boyut),
+              const SizedBox(height: 12),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Yazı boyutu'),
+                      Slider(
+                        min: 20,
+                        max: 40,
+                        divisions: 10,
+                        label: '${boyut.round()}',
+                        value: boyut.clamp(20, 40).toDouble(),
+                        onChanged: _yaziBoyutu,
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('Sayfa rengi'),
+                      const SizedBox(height: 8),
+                      ValueListenableBuilder<Color>(
+                        valueListenable: kMushafKagitRengi,
+                        builder: (context, secili, _) =>
+                            Wrap(spacing: 4, runSpacing: 4, children: [
+                          for (var i = 0; i < kKagitPaleti.length; i++)
+                            _renkSecenegi(i, secili.value == kKagitPaleti[i].value),
+                        ]),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ]),
+          ),
+          baslik('Dinleme'),
+          ListeKarti(children: [
+            ListTile(
+              leading: const SimgeRozeti(Icons.record_voice_over_rounded),
+              title: const Text('Okuyucu'),
+              subtitle: Text(okuyucular[_okuyucuDizin].tamEtiket),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _okuyucuListesi,
+            ),
+            ListTile(
+              leading: const SimgeRozeti(Icons.download_rounded),
+              title: const Text('İndirilen sesler'),
+              subtitle: const Text('İnternetsiz dinlemek için sure indirin'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const SesKutuphanesiEkrani())),
+            ),
+          ]),
+          baslik('Uygulama'),
+          ListeKarti(children: [
+            ListTile(
+              leading: const SimgeRozeti(Icons.notifications_outlined),
+              title: const Text('Hatırlatmalar'),
+              subtitle: const Text('Namaz vakti ve günlük ezber'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context,
+                  MaterialPageRoute(builder: (_) => const NamazEkrani())),
+            ),
+            ListTile(
+              leading: const SimgeRozeti(Icons.save_alt_rounded),
+              title: const Text('Yedekle ve geri yükle'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (_) => const EgitimAraclariEkrani())),
+            ),
+            ListTile(
+              leading: const SimgeRozeti(Icons.description_outlined),
+              title: const Text('Açık kaynak lisansları'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Mushaf Yoldaşım',
+                  applicationVersion: kSurum),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_outline_rounded, color: cs.error),
+              title: Text('Verileri sıfırla', style: TextStyle(color: cs.error)),
+              subtitle: const Text('Seri, yer imi, not, zikir ve hatim silinir'),
+              onTap: () => _verileriSil(context),
+            ),
+          ]),
+          const DipNot('Mushaf Yoldaşım $kSurum\n'
+              'Kayıtlarınız ve sesiniz yalnızca bu telefonda tutulur.'),
+        ],
+      ),
+    );
+  }
+
+  Widget _renkSecenegi(int i, bool secili) {
+    final cs = Theme.of(context).colorScheme;
+    final renk = kKagitPaleti[i];
+    return Semantics(
+      button: true,
+      selected: secili,
+      label: kKagitAdlari[i],
+      child: InkWell(
+        onTap: () => _kagitSec(renk),
+        customBorder: const CircleBorder(),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: renk,
+              shape: BoxShape.circle,
+              border: Border.all(
+                  color: secili ? cs.primary : cs.outlineVariant,
+                  width: secili ? 3 : 1),
+            ),
+            child: secili
+                ? Icon(Icons.check_rounded,
+                    size: 20,
+                    color: renk.computeLuminance() < .35
+                        ? Colors.white
+                        : Colors.black87)
+                : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _okuyucuListesi() async {
+    final i = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .7,
+        maxChildSize: .95,
+        builder: (_, sc) => ListView(
+          controller: sc,
+          children: [
+            for (var i = 0; i < okuyucular.length; i++)
+              ListTile(
+                title: Text(okuyucular[i].ad),
+                trailing: i == _okuyucuDizin
+                    ? Icon(Icons.check_rounded,
+                        color: Theme.of(c).colorScheme.primary)
+                    : null,
+                onTap: () => Navigator.pop(c, i),
+              ),
+          ],
+        ),
+      ),
+    );
+    await _okuyucuSec(i);
+  }
 }

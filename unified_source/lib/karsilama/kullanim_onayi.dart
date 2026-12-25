@@ -61,11 +61,6 @@ class _KullanimOnayiEkraniState extends State<KullanimOnayiEkrani> {
         Expanded(child: Card(child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            Icon(Icons.menu_book_rounded, size: 34, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            Text('Mushaf Yoldaşım', textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 18),
             const SelectableText(kKullanimMetni, style: TextStyle(height: 1.6)),
           ],
         ))),
@@ -76,10 +71,10 @@ class _KullanimOnayiEkraniState extends State<KullanimOnayiEkrani> {
           title: const Text('Metni okudum ve kabul ediyorum'),
           subtitle: const Text('Onay yalnızca bu cihazda saklanır.'),
         ),
-        SizedBox(width: double.infinity, child: FilledButton.icon(
+        SizedBox(width: double.infinity, child: FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
           onPressed: _okudum && !_kaydediyor ? _kabulEt : null,
-          icon: const Icon(Icons.check_circle_outline_rounded),
-          label: Text(_kaydediyor ? 'Kaydediliyor…' : 'Kabul et ve devam et'),
+          child: Text(_kaydediyor ? 'Kaydediliyor…' : 'Kabul et ve devam et'),
         )),
       ]),
     )),

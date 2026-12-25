@@ -87,7 +87,7 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
       if (mounted) {
         setState(() {});
         _boyut = await IndirmeYoneticisi.toplamBoyut();
-        setState(() {});
+        if (mounted) setState(() {});
       }
     }
   }
@@ -136,70 +136,91 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final izinVar = _okuyucu.indirmeIzniVar;
-    final indirilenSayi = _indirildi.values.where((v) => v).length;
+    final indirilen = _indirildi.values.where((v) => v).length;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Ses kütüphanesi'),
-        actions: [
-          IconButton(
-            tooltip: 'Tüm sureleri indir',
-            onPressed: (!izinVar || _aktifSure != null) ? null : _tumunuIndir,
-            icon: const Icon(AppIkonlari.sayfa),
-          ),
-        ],
-      ),
-      body: _yukleniyor
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(kBosluk16),
-              children: [
-                Card(child: Padding(padding: const EdgeInsets.all(14),
-                  child: Row(children: [
-                    Container(padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(color: const Color(0xFFE2F3EB),borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.headphones_rounded, size: 19)),
-                    const SizedBox(width: 12),
-                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text('Dinleme ve ses kütüphanesi', style: TextStyle(fontWeight: FontWeight.w800)),
-                      SizedBox(height: 3), Text('Kur’an okuyucularını ve indirmeleri yönetin.',style: TextStyle(fontSize: 12)),
-                    ])),
-                    IconButton(tooltip: 'Türkçe sesli meal', icon: const Icon(Icons.translate_rounded, size: 19),
-                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TurkceSesliMealEkrani()))),
-                  ]))),
-                const SizedBox(height: 14),
-                DropdownButtonFormField<int>(
-                  value: _dizin,
-                  decoration: const InputDecoration(labelText: 'Okuyucu'),
-                  items: [
-                    for (var i = 0; i < okuyucular.length; i++)
-                      DropdownMenuItem(value: i, child: Text(okuyucular[i].tamEtiket,overflow: TextOverflow.ellipsis)),
-                  ],
-                  onChanged: _aktifSure != null ? null : (v) => _okuyucuSec(v ?? 0),
-                ),
-                const SizedBox(height: kBosluk12),
-                AppCard(
-                  child: Row(
-                    children: [
-                      const Icon(AppIkonlari.indir),
-                      const SizedBox(width: kBosluk12),
-                      Expanded(
-                        child: Text('$indirilenSayi / 114 sure indirildi · ${_mb(_boyut)} kullanılıyor'),
-                      ),
-                    ],
-                  ),
-                ),
-                if (!izinVar) ...[
-                  const SizedBox(height: kBosluk12),
-                  AppCard(child: Text('Bu okuyucunun kayıtları için indirme izni tanımlanmamış.',
-                    style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+      appBar: AppBar(title: const Text('Ses kütüphanesi')),
+      body: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        itemCount: _yukleniyor ? 2 : 115,
+        itemBuilder: (context, i) {
+          if (i > 0) {
+            return _yukleniyor
+                ? const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(child: CircularProgressIndicator()))
+                : _sureSatiri(i, izinVar);
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              DropdownButtonFormField<int>(
+                value: _dizin,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Okuyucu'),
+                items: [
+                  for (var i = 0; i < okuyucular.length; i++)
+                    DropdownMenuItem(
+                        value: i,
+                        child: Text(okuyucular[i].tamEtiket,
+                            overflow: TextOverflow.ellipsis)),
                 ],
-                const SizedBox(height: kBosluk16),
-                const BolumBasligi('Sureler'),
-                for (var s = 1; s <= 114; s++) _sureSatiri(s, izinVar),
-              ],
-            ),
+                onChanged: _aktifSure != null || _yukleniyor
+                    ? null
+                    : (v) => _okuyucuSec(v ?? 0),
+              ),
+              const SizedBox(height: 12),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text('$indirilen / 114 sure telefonda',
+                        style: t.titleMedium),
+                    const SizedBox(height: 2),
+                    Text('Toplam ${_mb(_boyut)} yer kaplıyor',
+                        style: t.bodyMedium
+                            ?.copyWith(color: cs.onSurfaceVariant)),
+                    const SizedBox(height: 12),
+                    LinearProgressIndicator(
+                        value: indirilen / 114,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(3)),
+                    const SizedBox(height: 16),
+                    if (_aktifSure != null)
+                      OutlinedButton(
+                        onPressed: () => setState(() => _iptal = true),
+                        child: const Text('İndirmeyi durdur'),
+                      )
+                    else if (indirilen < 114)
+                      OutlinedButton.icon(
+                        onPressed: !izinVar || _yukleniyor ? null : _tumunuIndir,
+                        icon: const Icon(AppIkonlari.indir),
+                        label: const Text('Tamamını indir'),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListeKarti(children: [
+                ListTile(
+                  leading: const SimgeRozeti(Icons.translate_rounded),
+                  title: const Text('Türkçe sesli meal'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => const TurkceSesliMealEkrani())),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              const BolumBasligi('Sureler'),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -207,47 +228,36 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
     final sure = sureler[s - 1];
     final indirildi = _indirildi[s] == true;
     final oran = _ilerleme[s];
-    Widget sag;
-    if (oran != null) {
-      sag = Row(mainAxisSize: MainAxisSize.min, children: [
-        SizedBox(
-          width: 22,
-          height: 22,
-          child: CircularProgressIndicator(value: oran, strokeWidth: 2.5),
-        ),
-        IconButton(
-          tooltip: 'İptal',
-          onPressed: () => setState(() => _iptal = true),
-          icon: const Icon(Icons.close_rounded),
-        ),
-      ]);
-    } else if (indirildi) {
-      sag = Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(AppIkonlari.tamam),
-        IconButton(
-          tooltip: 'Sil',
-          onPressed: () => _sil(s),
-          icon: const Icon(AppIkonlari.sil),
-        ),
-      ]);
-    } else {
-      sag = IconButton(
-        tooltip: izinVar ? 'İndir' : 'İzin bekleniyor',
-        onPressed: (!izinVar || _aktifSure != null) ? null : () => _indir(s),
-        icon: const Icon(AppIkonlari.indir),
-      );
-    }
-    return Card(
-      margin: const EdgeInsets.only(bottom: kBosluk8),
+    return ListeKartiSatiri(
+      sira: s - 1,
+      toplam: 114,
       child: ListTile(
-        leading: CircleAvatar(
-          radius: 16,
-          backgroundColor: kAltinAcik.withOpacity(0.5),
-          child: Text('$s', style: const TextStyle(fontSize: 12, color: kYesil)),
-        ),
+        leading: NumaraRozeti('$s', dolu: indirildi),
         title: Text(sure.trAd),
-        subtitle: Text('${sure.ayetSayisi} ayet'),
-        trailing: sag,
+        subtitle: oran != null
+            ? Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(value: oran),
+              )
+            : Text(indirildi
+                ? '${sure.ayetSayisi} ayet · indirildi'
+                : '${sure.ayetSayisi} ayet'),
+        trailing: oran != null
+            ? IconButton(
+                tooltip: 'İptal',
+                onPressed: () => setState(() => _iptal = true),
+                icon: const Icon(Icons.close_rounded))
+            : indirildi
+                ? IconButton(
+                    tooltip: 'Telefondan sil',
+                    onPressed: () => _sil(s),
+                    icon: const Icon(AppIkonlari.sil))
+                : IconButton(
+                    tooltip: 'İndir',
+                    onPressed: !izinVar || _aktifSure != null
+                        ? null
+                        : () => _indir(s),
+                    icon: const Icon(AppIkonlari.indir)),
       ),
     );
   }

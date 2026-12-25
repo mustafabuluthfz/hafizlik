@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../hafizlik/hafizlik_sira.dart';
 import '../kuran/kuran_okuma_ekrani.dart';
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
 import 'hatim_hesap.dart';
 
 class HatimEkrani extends StatefulWidget {
@@ -95,100 +95,150 @@ class _HatimEkraniState extends State<HatimEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    final renk = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final aktif = _baslangic != null;
     final bugun = _bugunIndeks;
-    final tamam = aktif && _ilerleme >= 1;
+    final bitti = aktif && _ilerleme >= 1;
+    final geciken = [
+      for (var i = 0; i < _gun && i < bugun; i++)
+        if (!_tamamlananGunler.contains(i)) i,
+    ].length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Hatim Planım')),
-      body: _yukleniyor ? const Center(child: CircularProgressIndicator()) :
-      ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: Padding(padding: const EdgeInsets.all(18),child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Icon(Icons.auto_stories_rounded, size: 24, color: renk.primary),
-              const SizedBox(width: 9),
-              Expanded(child: Text(aktif ? 'Hatim yolculuğum' : 'Hedefini belirle',
-                style: Theme.of(context).textTheme.titleLarge)),
-            ]),
-            const SizedBox(height: 14),
-            Wrap(spacing: 7, runSpacing: 7, children: [
-              for (final g in _secenekler) ChoiceChip(label: Text('$g gün'), selected: _gun == g,
-                onSelected: aktif ? null : (_) => _gunSec(g)),
-            ]),
-            if (aktif) const Padding(padding: EdgeInsets.only(top: 8),
-              child: Text('Plan başladıktan sonra gün sayısı değiştirilemez.',style: TextStyle(fontSize: 12))),
-            const SizedBox(height: 14),
-            LinearProgressIndicator(value: _ilerleme, minHeight: 9, borderRadius: BorderRadius.circular(10)),
-            const SizedBox(height: 9),
-            Text('${(_ilerleme * 100).round()}% tamamlandı  ·  $_okunanSayfa / $_sayfaSayisi sayfa'),
-            const SizedBox(height: 5),
-            Text('$_tamamlananHatim tamamlanan hatim  ·  ${_tamamlananGunler.length} / $_gun gün',
-              style: TextStyle(color: renk.onSurfaceVariant, fontSize: 12)),
-          ]))),
-        const SizedBox(height: 12),
-        if (!aktif) FilledButton.icon(onPressed: () => _baslat(),
-          icon: const Icon(Icons.play_circle_outline_rounded), label: const Text('Hatmi başlat'))
-        else ...[
-          if (tamam)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  children: [
-                    const Icon(Icons.verified_rounded, size: 25, color: kAltin),
-                    const SizedBox(height: 9),
-                    const Text('Tüm günler tamamlandı!',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    FilledButton(
-                      onPressed: _yeniHatimOnayi,
-                      child: const Text('Yeni hatime başla'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else if (bugun >= 0 && bugun < _gun) ...[
-            Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Bugünün hedefi · ${bugun+1}. gün',style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
-                Text('Sayfa ${_aralik(bugun).$1}–${_aralik(bugun).$2}',
-                  style: TextStyle(fontSize: 24,fontWeight: FontWeight.w800,color: Theme.of(context).colorScheme.primary)),
-                const SizedBox(height: 12),
-                Row(children: [Expanded(child: FilledButton.icon(
-                  onPressed: () => _okumayaGit(bugun),icon: const Icon(Icons.menu_book_rounded),
-                  label: const Text('Okumaya git'))), const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(onPressed: ()=>_gunDurumunuDegistir(bugun),
-                    icon: Icon(_tamamlananGunler.contains(bugun)
-                      ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded),
-                    label: Text(_tamamlananGunler.contains(bugun) ? 'Tamamlandı' : 'Tamamla')))]),
-              ]))),
-          ] else const Padding(padding: EdgeInsets.all(12), child: Text(
-            'Planın takvim süresi doldu. Eksik günleri aşağıdan tamamlayabilir veya yeni plan oluşturabilirsiniz.')),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(onPressed: _yeniHatimOnayi,
-            icon: const Icon(Icons.restart_alt_rounded),label: const Text('Yeni plan oluştur')),
+      appBar: AppBar(
+        title: const Text('Hatim Planı'),
+        actions: [
+          if (aktif && !bitti)
+            PopupMenuButton<int>(
+              tooltip: 'Plan seçenekleri',
+              onSelected: (_) => _yeniHatimOnayi(),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 0, child: Text('Planı sıfırla')),
+              ],
+            ),
         ],
-        const SizedBox(height: 20),
-        Text('Hatim takvimi',style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 8),
-        if (aktif) for (var i=0;i<_gun;i++)
-          Card(child: ListTile(
-            dense: true,
-            leading: Icon(_tamamlananGunler.contains(i)
-              ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 22, color: _tamamlananGunler.contains(i) ? kYesil : kAltin),
-            title: Text('${i+1}. gün  ·  Sayfa ${_aralik(i).$1}–${_aralik(i).$2}'),
-            subtitle: i == bugun ? const Text('Bugün') :
-              (i < bugun && !_tamamlananGunler.contains(i) ? const Text('Tamamlanmayı bekliyor') : null),
-            trailing: IconButton(tooltip: 'Tamamlandı durumunu değiştir',
-              onPressed: () => _gunDurumunuDegistir(i),
-              icon: Icon(_tamamlananGunler.contains(i) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded)),
-            onTap: () => _okumayaGit(i),
-          )),
-      ]),
+      ),
+      body: _yukleniyor
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+              children: aktif
+                  ? _planGorunumu(t, cs, bugun, bitti, geciken)
+                  : _baslangicGorunumu(t, cs),
+            ),
     );
   }
+
+  List<Widget> _baslangicGorunumu(TextTheme t, ColorScheme cs) => [
+        Text('Hatmi kaç günde bitirmek istersiniz?', style: t.titleLarge),
+        const SizedBox(height: 16),
+        ListeKarti(children: [
+          for (final g in _secenekler)
+            RadioListTile<int>(
+              value: g,
+              groupValue: _gun,
+              title: Text('$g gün'),
+              subtitle: Text('Günde yaklaşık ${(_sayfaSayisi / g).ceil()} sayfa'),
+              onChanged: (v) => _gunSec(v ?? 30),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: () => _baslat(),
+          style:
+              FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          child: const Text('Bugün başla'),
+        ),
+        if (_tamamlananHatim > 0)
+          DipNot('Şimdiye kadar $_tamamlananHatim hatim tamamladınız.'),
+      ];
+
+  List<Widget> _planGorunumu(
+          TextTheme t, ColorScheme cs, int bugun, bool bitti, int geciken) =>
+      [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (bitti) ...[
+                  Text('Hatminiz tamamlandı', style: t.titleLarge),
+                  const SizedBox(height: 4),
+                  Text('Allah kabul etsin. $_gun günlük planı bitirdiniz.'),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                      onPressed: _yeniHatimOnayi,
+                      child: const Text('Yeni hatime başla')),
+                ] else if (bugun < _gun) ...[
+                  Text('Bugün, ${bugun + 1}. gün', style: t.bodyLarge),
+                  const SizedBox(height: 2),
+                  Text(
+                      'Sayfa ${_aralik(bugun).$1} – ${_aralik(bugun).$2}',
+                      style: t.headlineSmall),
+                  const SizedBox(height: 16),
+                  Row(children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _gunDurumunuDegistir(bugun),
+                        icon: Icon(_tamamlananGunler.contains(bugun)
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded),
+                        label: Text(_tamamlananGunler.contains(bugun)
+                            ? 'Okundu'
+                            : 'Okudum'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: FilledButton(
+                          onPressed: () => _okumayaGit(bugun),
+                          child: const Text('Okumaya git')),
+                    ),
+                  ]),
+                ] else ...[
+                  Text('Planın süresi doldu', style: t.titleLarge),
+                  const SizedBox(height: 4),
+                  const Text('Eksik günleri aşağıdan tamamlayabilirsiniz.'),
+                ],
+                const Divider(height: 40),
+                LinearProgressIndicator(
+                    value: _ilerleme,
+                    minHeight: 8,
+                    borderRadius: BorderRadius.circular(4)),
+                const SizedBox(height: 8),
+                Text(
+                  '%${(_ilerleme * 100).round()} · $_okunanSayfa / $_sayfaSayisi sayfa'
+                  '${geciken > 0 && !bitti ? ' · $geciken gün eksik' : ''}',
+                  style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text('Günler', style: t.titleMedium),
+        const SizedBox(height: 8),
+        ListeKarti(children: [
+          for (var i = 0; i < _gun; i++)
+            CheckboxListTile(
+              value: _tamamlananGunler.contains(i),
+              onChanged: (_) => _gunDurumunuDegistir(i),
+              title: Text(
+                i == bugun ? '${i + 1}. gün, bugün' : '${i + 1}. gün',
+                style: TextStyle(
+                    fontWeight:
+                        i == bugun ? FontWeight.w800 : FontWeight.w500),
+              ),
+              subtitle: Text('Sayfa ${_aralik(i).$1} – ${_aralik(i).$2}'),
+              secondary: IconButton(
+                tooltip: 'Bu günün sayfalarını aç',
+                icon: const Icon(Icons.menu_book_rounded),
+                onPressed: () => _okumayaGit(i),
+              ),
+            ),
+        ]),
+        if (_tamamlananHatim > 0)
+          DipNot('Şimdiye kadar $_tamamlananHatim hatim tamamladınız.'),
+      ];
 }

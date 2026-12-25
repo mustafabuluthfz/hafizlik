@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ortak/bilesenler.dart';
 import 'ai_hoca_servisi.dart';
 
 class AiHocaEkrani extends StatefulWidget {
@@ -43,55 +44,39 @@ class _AiHocaEkraniState extends State<AiHocaEkrani> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cihaz İçi Hafızlık Hocası')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Card(child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
-              Row(children: [Icon(Icons.school_rounded, color: Colors.teal), SizedBox(width: 8), Expanded(child: Text('Çevrimdışı hafızlık yardımcın', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)))]),
-              SizedBox(height: 10),
-              Text('Bu özellik uygulamanın içinde çalışır. harici bir servis, API anahtarı, hesap, başka uygulama veya internet bağlantısı istemez. Okuma metnini Mushaf metniyle cihaz üzerinde karşılaştırır ve tekrar önerileri üretir.'),
-              SizedBox(height: 10),
-              Text('Önemli sınır: Bu sürüm metin eşleştirme ve kural tabanlı çalışma rehberidir; eğitilmiş ses modeli değildir. Gerçek ses, mahreç, hareke ve tecvid değerlendirmesi yapamaz. Bu kontroller için öğretmen doğrulaması gerekir.', style: TextStyle(fontSize: 12, color: Colors.deepOrange)),
-            ]),
-          )),
-          if (_analizModu) ...[
-            const SizedBox(height: 12),
-            Card(child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Text('Ders analizi · Sayfa ${widget.sayfa ?? '-'}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 8),
-                Text('Tanınan kelime sayısı: ${(widget.taninanMetin ?? '').trim().isEmpty ? 0 : (widget.taninanMetin ?? '').trim().split(RegExp(r'\s+')).length}'),
-                const SizedBox(height: 12),
-                FilledButton.icon(onPressed: _islemde ? null : _analizEt, icon: const Icon(Icons.auto_awesome), label: const Text('Cihazda yeniden analiz et')),
-              ]),
-            )),
-          ] else ...[
-            const SizedBox(height: 12),
-            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Ders Dinlet ekranından bir okuma tamamladığında bu ekrana dönerek metin karşılaştırmasını ve tekrar önerilerini görebilirsin.'))),
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('Tekrar önerileri'),
+          actions: [
+            if (_sonuc != null)
+              IconButton(
+                tooltip: 'Kopyala',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: _sonuc!));
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Kopyalandı')));
+                },
+              ),
           ],
-          if (_islemde) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-          if (_hata != null) Card(color: Theme.of(context).colorScheme.errorContainer, child: Padding(padding: const EdgeInsets.all(12), child: Text(_hata!))),
-          if (_sonuc != null) Card(child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Hocanın değerlendirmesi', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 10),
-              SelectableText(_sonuc!),
-              const SizedBox(height: 12),
-              Align(alignment: Alignment.centerRight, child: OutlinedButton.icon(
-                onPressed: () async { await Clipboard.setData(ClipboardData(text: _sonuc!)); if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Değerlendirme panoya kopyalandı.'))); },
-                icon: const Icon(Icons.copy), label: const Text('Kopyala'),
-              )),
-            ]),
-          )),
-        ],
-      ),
-    );
-  }
+        ),
+        body: _islemde
+            ? const Center(child: CircularProgressIndicator())
+            : _hata != null
+                ? BosDurum(ikon: Icons.info_outline_rounded, baslik: _hata!)
+                : _sonuc == null
+                    ? const BosDurum(
+                        ikon: Icons.school_outlined,
+                        baslik: 'Önce bir ders okuyun')
+                    : ListView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                        children: [
+                          AppCard(
+                              padding: const EdgeInsets.all(20),
+                              child: SelectableText(_sonuc!,
+                                  style: const TextStyle(height: 1.6))),
+                        ],
+                      ),
+      );
 }

@@ -36,7 +36,7 @@ class _KarsilamaEkraniState extends State<KarsilamaEkrani> {
     _Sayfa(
       ikon: AppIkonlari.hafizlik,
       baslik: 'Hafızlık planınız',
-      metin: 'Her gün bir sayfa. Seri, rozet ve ilerleme haritasıyla motivasyonunuzu koruyun.',
+      metin: 'Her gün bir sayfa çalışın, ezberden okuyun. Uygulama sizi dinler ve takıldığınız yerleri gösterir.',
     ),
     _Sayfa(
       ikon: AppIkonlari.namaz,
@@ -110,7 +110,7 @@ class _KarsilamaEkraniState extends State<KarsilamaEkrani> {
                     width: i == _sayfa ? 22 : 8,
                     height: 8,
                     decoration: BoxDecoration(
-                      color: i == _sayfa ? kYesil : tema.dividerColor,
+                      color: i == _sayfa ? tema.colorScheme.primary : tema.colorScheme.outlineVariant,
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
@@ -120,6 +120,7 @@ class _KarsilamaEkraniState extends State<KarsilamaEkrani> {
             Padding(
               padding: const EdgeInsets.fromLTRB(kBosluk24, 0, kBosluk24, kBosluk24),
               child: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
                 onPressed: _sonSayfa
                     ? _bitir
                     : () => _kontrol.nextPage(
@@ -157,8 +158,8 @@ class _TanitimSayfasi extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 78,
-            height: 78,
+            width: 112,
+            height: 112,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: const LinearGradient(
@@ -166,11 +167,8 @@ class _TanitimSayfasi extends StatelessWidget {
                 end: Alignment.bottomRight,
                 colors: [kYesil, kYesilAcik],
               ),
-              boxShadow: [
-                BoxShadow(color: kYesil.withOpacity(0.3), blurRadius: 24, offset: const Offset(0, 10)),
-              ],
             ),
-            child: Icon(sayfa.ikon, size: 32, color: Colors.white),
+            child: Icon(sayfa.ikon, size: 48, color: Colors.white),
           ),
           const SizedBox(height: kBosluk32),
           Text(sayfa.baslik,
@@ -179,7 +177,7 @@ class _TanitimSayfasi extends StatelessWidget {
           const SizedBox(height: kBosluk12),
           Text(sayfa.metin,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.7), height: 1.5)),
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant, height: 1.5)),
         ],
       ),
     );
@@ -199,7 +197,7 @@ class _IzinSayfasi extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(AppIkonlari.bilgi, size: 30, color: kAltin),
+          Icon(Icons.notifications_active_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
           const SizedBox(height: kBosluk24),
           Text('İzinler', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: kBosluk12),

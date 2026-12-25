@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../ortak/mushaf.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/ilerleme_depo.dart';
 import 'soru_uretici.dart';
 
@@ -94,27 +94,23 @@ class _BulmacaEkraniState extends State<BulmacaEkrani> {
 
   Widget _govde() {
     if (_hata != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_hata!),
-            const SizedBox(height: 12),
-            FilledButton(onPressed: _yeniSoru, child: const Text('Tekrar dene')),
-          ],
-        ),
-      );
+      return Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        BosDurum(ikon: Icons.error_outline_rounded, baslik: _hata!),
+        FilledButton(onPressed: _yeniSoru, child: const Text('Tekrar dene')),
+      ]);
     }
-
     final soru = _soru;
     final cevaplandi = _secilen != null;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SegmentedButton<ZorlukSecimi>(
+    final ayet = soru == null
+        ? null
+        : (cevaplandi ? soru.cevapMetni : soru.ayetMetni) ?? soru.ayetMetni;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+        child: SizedBox(
+          width: double.infinity,
+          child: SegmentedButton<ZorlukSecimi>(
+            showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: ZorlukSecimi.karisik, label: Text('Karışık')),
               ButtonSegment(value: ZorlukSecimi.kolay, label: Text('Kolay')),
@@ -127,126 +123,48 @@ class _BulmacaEkraniState extends State<BulmacaEkrani> {
               _yeniSoru();
             },
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Doğru: $_dogru / $_toplam',
-                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  if (_seri >= 2)
-                    Text(' $_seri seri',
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                  if (soru != null)
-                    Chip(label: Text('${soru.baslik} · ${soru.zorlukAdi}')),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (_durum != null) _ilerlemeNotu(_durum!),
-          const SizedBox(height: 10),
-          if (soru == null)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else ...[
-            if ((cevaplandi ? soru.cevapMetni : soru.ayetMetni) != null)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Directionality(
-                    textDirection: TextDirection.rtl,
-                    child: Text(
-                      (cevaplandi ? soru.cevapMetni : soru.ayetMetni)!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                      fontFamily: kMushafFontu,
-                      fontSize: 26,
-                      height: 2.0,
-                    ),
-                    ),
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            Text(
-              soru.soru,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < soru.secenekler.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(56),
-                    backgroundColor: _renk(i, soru, cevaplandi),
-                    foregroundColor: cevaplandi ? Colors.white : null,
-                  ),
-                  onPressed: () => _sec(i),
-                  child: Directionality(
-                    textDirection:
-                        soru.secenekRtl ? TextDirection.rtl : TextDirection.ltr,
-                    child: Text(
-                      soru.secenekler[i],
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontFamily: soru.secenekRtl ? kMushafFontu : null,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (cevaplandi) ...[
-              const SizedBox(height: 8),
-              Text(
-                _secilen == soru.dogru
-                    ? 'Tebrikler, doğru!'
-                    : 'Yanlış. Doğru cevap yeşil ile gösterildi.',
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              Text(soru.aciklama, textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _yeniSoru,
-                child: const Text('Sonraki soru'),
-              ),
-            ],
-          ],
-        ],
+        ),
       ),
-    );
+      Expanded(
+        child: soru == null
+            ? const Center(child: CircularProgressIndicator())
+            : SinavDuzeni(
+                soruNo: _toplam + (cevaplandi ? 0 : 1),
+                toplam: 0,
+                dogru: _dogru,
+                yanlis: _toplam - _dogru,
+                soru: soru.soru,
+                govde: ayet == null ? null : AyetKutusu(ayet),
+                secenekler: [
+                  for (var i = 0; i < soru.secenekler.length; i++)
+                    SecenekKarti(
+                      metin: soru.secenekler[i],
+                      arapca: soru.secenekRtl,
+                      durum: !cevaplandi
+                          ? SecenekDurumu.acik
+                          : i == soru.dogru
+                              ? SecenekDurumu.dogru
+                              : i == _secilen
+                                  ? SecenekDurumu.yanlis
+                                  : SecenekDurumu.diger,
+                      onTap: () => _sec(i),
+                    ),
+                  if (!cevaplandi && _toplam == 0 && _durum != null)
+                    DipNot(_ilerlemeNotu(_durum!)),
+                ],
+                sonuc: !cevaplandi
+                    ? null
+                    : '${soru.aciklama}${_seri >= 3 ? '\nArt arda $_seri doğru!' : ''}',
+                onDevam: cevaplandi ? _yeniSoru : null,
+              ),
+      ),
+    ]);
   }
 
   /// Okunan sayfalara göre açık soru türlerini anlatan kısa not.
-  Widget _ilerlemeNotu(BulmacaDurum d) {
-    final String metin;
-    if (d.sayfaCuzSureAcik) {
-      metin = 'Okuduğunuz ${d.sayfaSayisi} sayfadan sorular geliyor. Tüm soru türleri açık.';
-    } else if (d.ayetNoAcik) {
-      metin = 'Okuduğunuz sayfalardan sorular geliyor. Sayfa, cüz ve sure soruları 14. günde açılır.';
-    } else {
-      metin = 'Yalnızca okuduğunuz ayetlerden sorular geliyor. Ayet numarası 7. günde, sayfa, cüz ve sure soruları 14. günde açılır.';
-    }
-    return Text(
-      metin,
-      textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-    );
-  }
-
-  Color? _renk(int i, Soru soru, bool cevaplandi) {
-    if (!cevaplandi) return null;
-    if (i == soru.dogru) return Colors.green.shade700;
-    if (i == _secilen) return Colors.red.shade700;
-    return Colors.grey.shade400;
-  }
+  String _ilerlemeNotu(BulmacaDurum d) => d.sayfaCuzSureAcik
+      ? 'Sorular okuduğunuz ${d.sayfaSayisi} sayfadan geliyor.'
+      : d.ayetNoAcik
+          ? 'Sorular okuduğunuz sayfalardan geliyor. Sayfa, cüz ve sure soruları 14. günde açılır.'
+          : 'Sorular okuduğunuz sayfalardan geliyor. Ayet numarası soruları 7., sayfa, cüz ve sure soruları 14. günde açılır.';
 }

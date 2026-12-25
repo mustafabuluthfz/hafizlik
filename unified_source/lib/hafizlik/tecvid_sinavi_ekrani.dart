@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../ortak/bilesenler.dart';
 import 'tecvid_ekrani.dart';
 
 class TecvidSinaviEkrani extends StatefulWidget {
@@ -10,7 +11,7 @@ class TecvidSinaviEkrani extends StatefulWidget {
 
 class _TecvidSinaviEkraniState extends State<TecvidSinaviEkrani> {
   final _random = Random();
-  late final List<TecvidKural> _sorular;
+  late List<TecvidKural> _sorular;
   int _index = 0, _dogru = 0, _yanlis = 0;
   int? _secim;
   bool _bitti = false;
@@ -19,10 +20,12 @@ class _TecvidSinaviEkraniState extends State<TecvidSinaviEkrani> {
   @override
   void initState() {
     super.initState();
-    _sorular = [...TecvidEkrani.kurallar]..shuffle(_random);
-    _sorular.removeRange(10, _sorular.length);
+    _soruSec();
     _secenekleriHazirla();
   }
+
+  void _soruSec() => _sorular =
+      ([...TecvidEkrani.kurallar]..shuffle(_random)).take(10).toList();
 
   void _secenekleriHazirla() {
     final dogru = _sorular[_index];
@@ -47,50 +50,51 @@ class _TecvidSinaviEkraniState extends State<TecvidSinaviEkrani> {
     }
   }
 
-  void _yeniden() => setState(() { _sorular.shuffle(_random); _index = 0; _dogru = 0; _yanlis = 0; _bitti = false; _secenekleriHazirla(); });
+  void _yeniden() => setState(() { _soruSec(); _index = 0; _dogru = 0; _yanlis = 0; _bitti = false; _secenekleriHazirla(); });
 
   @override
   Widget build(BuildContext context) {
     if (_bitti) {
-      final oran = (_dogru * 100 / _sorular.length).round();
-      return Scaffold(appBar: AppBar(title: const Text('Tecvid sınavı')),
-        body: Center(child: Card(margin: const EdgeInsets.all(24), child: Padding(padding: const EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.workspace_premium_rounded, size: 32, color: Colors.amber),
-          const SizedBox(height: 12), const Text('Sınav tamamlandı', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 12), Text('$_dogru doğru · $_yanlis yanlış', style: const TextStyle(fontSize: 18)),
-          Text('Başarı: %$oran', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 16), FilledButton.icon(onPressed: _yeniden, icon: const Icon(Icons.refresh), label: const Text('Yeniden sınav ol')),
-        ])))));
+      return Scaffold(
+        appBar: AppBar(title: const Text('Tecvid sınavı')),
+        body: SinavSonucu(
+            dogru: _dogru, toplam: _sorular.length, onTekrar: _yeniden),
+      );
     }
     final soru = _sorular[_index];
-    return Scaffold(appBar: AppBar(title: Text('Tecvid sınavı · ${_index + 1}/${_sorular.length}')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        LinearProgressIndicator(value: (_index + 1) / _sorular.length),
-        const SizedBox(height: 18),
-        Text('Aşağıdaki açıklama hangi tecvid kuralına aittir?', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 12),
-        Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(soru.kategori, style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.teal)),
-          const SizedBox(height: 8), Text(soru.tanim),
-          const SizedBox(height: 14), Center(child: Text(soru.ornek, textDirection: TextDirection.rtl, style: const TextStyle(fontFamily: 'Amiri', fontSize: 29))),
-        ]))),
-        const SizedBox(height: 12),
-        for (var i = 0; i < _secenekler.length; i++) ...[
-          Card(child: ListTile(
-            title: Text(_secenekler[i].ad),
-            leading: CircleAvatar(child: Text(String.fromCharCode(65 + i))),
-            trailing: _secim == null ? null : _secenekler[i].ad == soru.ad ? const Icon(Icons.check_circle, color: Colors.green) : _secim == i ? const Icon(Icons.cancel, color: Colors.red) : null,
-            onTap: () => _cevapla(i),
-          )),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tecvid sınavı')),
+      body: SinavDuzeni(
+        key: ValueKey(_index),
+        soruNo: _index + 1,
+        toplam: _sorular.length,
+        dogru: _dogru,
+        yanlis: _yanlis,
+        soru: 'Bu hangi kural?',
+        govde: Column(children: [
+          AyetKutusu(soru.ornek, boyut: 32),
+          const SizedBox(height: 12),
+          Text(soru.tanim, style: Theme.of(context).textTheme.bodyLarge),
+        ]),
+        secenekler: [
+          for (var i = 0; i < _secenekler.length; i++)
+            SecenekKarti(
+              metin: _secenekler[i].ad,
+              durum: _secim == null
+                  ? SecenekDurumu.acik
+                  : _secenekler[i].ad == soru.ad
+                      ? SecenekDurumu.dogru
+                      : _secim == i
+                          ? SecenekDurumu.yanlis
+                          : SecenekDurumu.diger,
+              onTap: () => _cevapla(i),
+            ),
         ],
-        if (_secim != null) ...[
-          Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(_secenekler[_secim!].ad == soru.ad ? 'Doğru cevap!' : 'Doğru cevap: ${soru.ad}', style: const TextStyle(fontWeight: FontWeight.bold))),
-          FilledButton.icon(onPressed: _sonraki, icon: const Icon(Icons.arrow_forward), label: Text(_index == _sorular.length - 1 ? 'Sonuçları gör' : 'Sonraki soru')),
-        ],
-        const SizedBox(height: 10),
-        Text('Doğru: $_dogru  ·  Yanlış: $_yanlis', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        const Text('Bu sınav öğretici amaçlıdır. Tecvid uygulamasının doğru telaffuzla öğrenilmesi için ehil bir hocadan dinleme ve tashih alınmalıdır.', style: TextStyle(fontSize: 12)),
-      ]));
+        sonuc: _secim == null ? null : soru.ipucu,
+        devamYazisi:
+            _index == _sorular.length - 1 ? 'Sonucu gör' : 'Sonraki soru',
+        onDevam: _secim == null ? null : _sonraki,
+      ),
+    );
   }
 }

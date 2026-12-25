@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ortak/mushaf.dart';
-import '../ortak/tema.dart';
 
 class Zikir {
   final String ad;
@@ -66,129 +65,152 @@ class _ZikirmatikEkraniState extends State<ZikirmatikEkrani> {
   Future<void> _artir() async {
     final yeni = _sayi + 1;
     setState(() => _sayaclar[_zikir.ad] = yeni);
+    // Hedef dolunca telefon belirgin biçimde titrer.
+    _zikir.hedef > 0 && yeni % _zikir.hedef == 0
+        ? HapticFeedback.vibrate()
+        : HapticFeedback.lightImpact();
     await _kaydet();
-    if (_zikir.hedef > 0 && yeni % _zikir.hedef == 0) {
-      HapticFeedback.heavyImpact();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('${_zikir.ad} · $yeni tamamlandı'),
-        behavior: SnackBarBehavior.floating,
-      ));
-    } else {
-      HapticFeedback.lightImpact();
-    }
+
+  }
+
+  Future<void> _geriAl() async {
+    if (_sayi == 0) return;
+    setState(() => _sayaclar[_zikir.ad] = _sayi - 1);
+    await _kaydet();
   }
 
   Future<void> _sifirla() async {
-    setState(() => _sayaclar[_zikir.ad] = 0);
+    final ad = _zikir.ad, eski = _sayi;
+    if (eski == 0) return;
+    setState(() => _sayaclar[ad] = 0);
     await _kaydet();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('$ad sayacı sıfırlandı'),
+        action: SnackBarAction(
+          label: 'Geri al',
+          onPressed: () async {
+            if (!mounted) return;
+            setState(() => _sayaclar[ad] = eski);
+            await _kaydet();
+          },
+        ),
+      ));
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final hedef = _zikir.hedef;
-    final oran = hedef == 0 ? 0.0 : (_sayi % hedef) / hedef;
+    final tur = hedef == 0 ? 0 : _sayi ~/ hedef;
+    // Hedef dolunca halka boşalmasın; dolu görünsün.
+    final turIci = hedef == 0
+        ? _sayi
+        : (_sayi > 0 && _sayi % hedef == 0 ? hedef : _sayi % hedef);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Zikirmatik')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            DropdownButtonFormField<int>(
-              value: _secili,
-              decoration: const InputDecoration(
-                labelText: 'Zikir',
-                border: OutlineInputBorder(),
-              ),
-              items: [
+      appBar: AppBar(
+        title: const Text('Zikirmatik'),
+        actions: [
+          IconButton(
+              tooltip: 'Bir geri al',
+              onPressed: _sayi == 0 ? null : _geriAl,
+              icon: const Icon(Icons.undo_rounded)),
+          IconButton(
+              tooltip: 'Sayacı sıfırla',
+              onPressed: _sayi == 0 ? null : _sifirla,
+              icon: const Icon(Icons.restart_alt_rounded)),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(children: [
+          SizedBox(
+            height: 56,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
                 for (var i = 0; i < zikirler.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(zikirler[i].hedef == 0
-                        ? zikirler[i].ad
-                        : '${zikirler[i].ad} (${zikirler[i].hedef})'),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(zikirler[i].ad),
+                      showCheckmark: false,
+                      selected: _secili == i,
+                      onSelected: (_) => setState(() => _secili = i),
+                    ),
                   ),
               ],
-              onChanged: (v) => setState(() => _secili = v ?? 0),
             ),
-            const SizedBox(height: 16),
-            if (_zikir.arapca.isNotEmpty)
-              Text(
-                _zikir.arapca,
-                textDirection: TextDirection.rtl,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: kMushafFontu,
-                  fontSize: 30,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-              ),
-            const Spacer(),
-            GestureDetector(
-              onTap: _artir,
-              child: SizedBox(
-                width: 260,
-                height: 260,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    SizedBox(
-                      width: 260,
-                      height: 260,
-                      child: CircularProgressIndicator(
-                        value: hedef == 0 ? 1 : oran,
-                        strokeWidth: 14,
-                        backgroundColor: kAltinAcik.withOpacity(0.5),
-                        color: kAltin,
-                      ),
-                    ),
-                    Container(
-                      width: 200,
-                      height: 200,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [kYesil, kYesilAcik],
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: kYesil.withOpacity(0.35),
-                            blurRadius: 18,
-                            offset: const Offset(0, 8),
+          ),
+          Expanded(
+            // Bakmadan da çekilebilsin diye bütün alan sayar.
+            child: Semantics(
+              button: true,
+              label: '${_zikir.ad}, $_sayi. Saymak için dokunun',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: _artir,
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(children: [
+                      if (_zikir.arapca.isNotEmpty)
+                        Text(_zikir.arapca,
+                            textDirection: TextDirection.rtl,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontFamily: kMushafFontu,
+                                fontSize: 34,
+                                height: 1.8,
+                                color: cs.primary)),
+                      const SizedBox(height: 24),
+                      SizedBox.square(
+                        dimension: 260,
+                        child: Stack(alignment: Alignment.center, children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: hedef == 0 ? 0 : turIci / hedef,
+                              strokeWidth: 14,
+                              strokeCap: StrokeCap.round,
+                              backgroundColor: cs.primaryContainer,
+                            ),
                           ),
-                        ],
+                          Column(mainAxisSize: MainAxisSize.min, children: [
+                            Text('$turIci',
+                                style: TextStyle(
+                                    fontSize: 76,
+                                    height: 1.1,
+                                    fontWeight: FontWeight.w800,
+                                    color: cs.onSurface,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures()
+                                    ])),
+                            if (hedef > 0)
+                              Text('/ $hedef',
+                                  style: t.titleMedium?.copyWith(
+                                      color: cs.onSurfaceVariant)),
+                          ]),
+                        ]),
                       ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text('$_sayi',
-                              style: const TextStyle(
-                                  fontSize: 56,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white)),
-                          if (hedef > 0)
-                            Text('hedef $hedef',
-                                style: const TextStyle(color: kAltinAcik)),
-                        ],
+                      const SizedBox(height: 24),
+                      Text(
+                        tur > 0
+                            ? '$tur kez tamamlandı · toplam $_sayi'
+                            : 'Ekranın herhangi bir yerine dokunun',
+                        style: t.bodyLarge
+                            ?.copyWith(color: cs.onSurfaceVariant),
                       ),
-                    ),
-                  ],
+                    ]),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text('Daireye dokunarak sayın'),
-            const Spacer(),
-            OutlinedButton.icon(
-              onPressed: _sifirla,
-              icon: const Icon(Icons.restart_alt_rounded),
-              label: const Text('Sayacı sıfırla'),
-            ),
-          ],
-        ),
+          ),
+        ]),
       ),
     );
   }

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../ortak/mushaf.dart';
-import '../ortak/tema.dart';
 
 class TecvidIlke {
   final String ad;
@@ -75,39 +74,46 @@ class TecvidIlkeleriEkrani extends StatelessWidget {
   const TecvidIlkeleriEkrani({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tecvid İlkeleri')),
-      body: ListView.separated(
-        padding: const EdgeInsets.all(16),
-        itemCount: tecvidIlkeleri.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 10),
-        itemBuilder: (context, i) {
-          final t = tecvidIlkeleri[i];
-          return Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(t.ad, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-                  const SizedBox(height: 8),
-                  Text(t.arapca,
-                      textAlign: TextAlign.center,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: 'Amiri', fontSize: 20, height: 1.8, color: Theme.of(context).colorScheme.primary)),
-                  const Divider(height: 18),
-                  Text(t.turkce, style: const TextStyle(height: 1.4)),
-                  const SizedBox(height: 6),
-                  Text('Örnek: ${t.ornek}',
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(fontFamily: kMushafFontu, fontSize: 18, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-                ],
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('Tecvid ilkeleri')),
+        body: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          itemCount: tecvidIlkeleri.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (context, i) {
+            final e = tecvidIlkeleri[i];
+            final t = Theme.of(context).textTheme;
+            final cs = Theme.of(context).colorScheme;
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(e.ad, style: t.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(e.turkce, style: t.bodyLarge?.copyWith(height: 1.5)),
+                    const SizedBox(height: 12),
+                    Text(e.arapca,
+                        textDirection: TextDirection.rtl,
+                        style: const TextStyle(
+                            fontFamily: kMushafFontu,
+                            fontSize: 21,
+                            height: 1.8)),
+                    const SizedBox(height: 8),
+                    Text(e.ornek,
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            fontFamily: kMushafFontu,
+                            fontSize: 30,
+                            height: 1.8,
+                            color: cs.primary)),
+                  ],
+                ),
               ),
-            ),
-          );
-        },
-      ),
-    );
-  }
+            );
+          },
+        ),
+      );
 }

@@ -1,11 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 
 import '../konum/konum_servisi.dart';
 import '../namaz/vakit_hesap.dart';
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
 
 class KibleEkrani extends StatefulWidget {
   const KibleEkrani({super.key});
@@ -25,7 +26,15 @@ class _KibleEkraniState extends State<KibleEkrani> {
     _yukle();
   }
 
+  bool _hizaliydi = false;
+
   Future<void> _yukle() async {
+    if (!_yukleniyor) {
+      setState(() {
+        _yukleniyor = true;
+        _hata = null;
+      });
+    }
     final konum = await KonumServisi.al();
     if (!mounted) return;
     setState(() {
@@ -45,7 +54,14 @@ class _KibleEkraniState extends State<KibleEkrani> {
       body: _yukleniyor
           ? const Center(child: CircularProgressIndicator())
           : _hata != null
-              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_hata!)))
+              ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  BosDurum(
+                      ikon: Icons.location_off_outlined,
+                      baslik: 'Konum gerekiyor',
+                      aciklama: _hata),
+                  FilledButton(
+                      onPressed: _yukle, child: const Text('Konumu kullan')),
+                ])
               : _pusula(),
     );
   }
@@ -53,14 +69,10 @@ class _KibleEkraniState extends State<KibleEkrani> {
   Widget _pusula() {
     final akis = FlutterCompass.events;
     if (akis == null) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Bu cihazda pusula sensörü bulunamadı.',
-            textAlign: TextAlign.center,
-          ),
-        ),
+      return BosDurum(
+        ikon: Icons.explore_off_outlined,
+        baslik: 'Bu telefonda pusula yok',
+        aciklama: 'Kıble, kuzeyden saat yönünde ${_kible!.round()}° açıdadır.',
       );
     }
 
@@ -73,121 +85,115 @@ class _KibleEkraniState extends State<KibleEkrani> {
         final fark = yon == null ? null : ((kible - yon + 540) % 360) - 180;
         final hizali = fark != null && fark.abs() < 5;
 
-        // Kadran, cihaz yönünün tersine döner: K her zaman gerçek kuzeyi gösterir.
+        if (hizali && !_hizaliydi) HapticFeedback.mediumImpact();
+        _hizaliydi = hizali;
+
+        final cs = Theme.of(context).colorScheme;
+        final t = Theme.of(context).textTheme;
+        // Kadran, cihaz yönünün tersine döner: K her zaman kuzeyi gösterir.
         final kadranAcisi = yon == null ? 0.0 : -yon * math.pi / 180;
-        // Kıble işareti kadran üzerinde kendi açısına (kuzeyden kible) yerleşir.
         final kibleAcisi = kible * math.pi / 180;
 
-        const etiket = TextStyle(fontWeight: FontWeight.w800, color: kYesil);
-
-        return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              SizedBox(
-                width: 280,
-                height: 280,
-                child: Stack(
-                  alignment: Alignment.center,
+        return LayoutBuilder(builder: (context, k) {
+          final cap = math.min(k.maxWidth - 64, math.max(k.maxHeight - 260, 200.0)).clamp(200.0, 340.0);
+          return SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: k.maxHeight),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Transform.rotate(
-                      angle: kadranAcisi,
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Container(
-                            width: 280,
-                            height: 280,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white,
-                              border: Border.all(color: kAltin, width: 2),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: kYesil.withOpacity(0.12),
-                                  blurRadius: 18,
+                    Text(
+                      fark == null
+                          ? 'Pusula bekleniyor'
+                          : hizali
+                              ? 'Kıbleye yöneldiniz'
+                              : '${fark.abs().round()}° ${fark > 0 ? 'sağa' : 'sola'} dönün',
+                      style: t.headlineSmall
+                          ?.copyWith(color: hizali ? cs.primary : null),
+                    ),
+                    const SizedBox(height: 16),
+                    Icon(Icons.arrow_drop_down_rounded,
+                        size: 48,
+                        color: hizali ? cs.primary : cs.onSurfaceVariant),
+                    Semantics(
+                      label: 'Kıble pusulası',
+                      child: SizedBox.square(
+                        dimension: cap.toDouble(),
+                        child: Transform.rotate(
+                          angle: kadranAcisi,
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: hizali
+                                      ? cs.primaryContainer
+                                      : cs.surface,
+                                  border: Border.all(
+                                      color: hizali
+                                          ? cs.primary
+                                          : cs.outlineVariant,
+                                      width: 3),
                                 ),
-                              ],
-                            ),
-                          ),
-                          const Align(
-                            alignment: Alignment.topCenter,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: 12),
-                              child: Text('K', style: etiket),
-                            ),
-                          ),
-                          const Align(
-                            alignment: Alignment.bottomCenter,
-                            child: Padding(
-                              padding: EdgeInsets.only(bottom: 12),
-                              child: Text('G', style: etiket),
-                            ),
-                          ),
-                          const Align(
-                            alignment: Alignment.centerLeft,
-                            child: Padding(
-                              padding: EdgeInsets.only(left: 14),
-                              child: Text('B', style: etiket),
-                            ),
-                          ),
-                          const Align(
-                            alignment: Alignment.centerRight,
-                            child: Padding(
-                              padding: EdgeInsets.only(right: 14),
-                              child: Text('D', style: etiket),
-                            ),
-                          ),
-                          Transform.rotate(
-                            angle: kibleAcisi,
-                            child: const Align(
-                              alignment: Alignment.topCenter,
-                              child: Padding(
-                                padding: EdgeInsets.only(top: 44),
-                                child: Icon(Icons.location_on_rounded,
-                                    size: 34, color: Colors.redAccent),
+                                child: const SizedBox.expand(),
                               ),
-                            ),
+                              for (final (yer, ad) in const [
+                                (Alignment(0, -.9), 'K'),
+                                (Alignment(0, .9), 'G'),
+                                (Alignment(-.9, 0), 'B'),
+                                (Alignment(.9, 0), 'D'),
+                              ])
+                                Align(
+                                  alignment: yer,
+                                  child: Text(ad,
+                                      style: t.titleMedium?.copyWith(
+                                          color: ad == 'K'
+                                              ? cs.error
+                                              : cs.onSurfaceVariant)),
+                                ),
+                              Transform.rotate(
+                                angle: kibleAcisi,
+                                child: Column(children: [
+                                  SizedBox(height: cap * .17),
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                        color: cs.primary,
+                                        shape: BoxShape.circle),
+                                    child: Icon(Icons.mosque_rounded,
+                                        color: cs.onPrimary, size: 24),
+                                  ),
+                                  Container(
+                                      width: 4,
+                                      height: cap * .5 - cap * .17 - 44,
+                                      color: cs.primary),
+                                ]),
+                              ),
+                            ],
                           ),
-                        ],
+                        ),
                       ),
                     ),
-                    // Sabit işaret: telefonun üst kenarının baktığı yön.
-                    Positioned(
-                      top: 0,
-                      child: Icon(
-                        Icons.arrow_drop_down,
-                        size: 44,
-                        color: hizali ? kYesil : Colors.brown.shade400,
-                      ),
+                    const SizedBox(height: 24),
+                    Text('Kıble açısı ${kible.round()}°', style: t.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Telefonu yere paralel tutun, metal eşyalardan uzak durun. '
+                      'Pusula şaşarsa telefonu havada 8 çizerek ayarlayın.',
+                      textAlign: TextAlign.center,
+                      style: t.bodyMedium
+                          ?.copyWith(color: cs.onSurfaceVariant),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Text('Kıble yönü: ${kible.toStringAsFixed(1)}°',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
-              Text(
-                fark == null
-                    ? 'Pusula bekleniyor…'
-                    : (hizali
-                        ? 'Kıbleye yöneldiniz'
-                        : 'Kıbleye ${fark.abs().toStringAsFixed(0)}° ${fark > 0 ? 'sağa' : 'sola'} dönün'),
-                style: TextStyle(
-                  color: hizali ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: hizali ? FontWeight.w700 : FontWeight.normal,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Telefonu düz tutun ve pusulayı kalibre edin. Kırmızı işaret kıble yönünü gösterir.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            ],
-          ),
-        );
+            ),
+          );
+        });
       },
     );
   }

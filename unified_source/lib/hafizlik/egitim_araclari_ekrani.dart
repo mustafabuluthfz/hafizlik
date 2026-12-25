@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
+import '../bulmaca/sureler.dart';
 import 'quran_veri.dart';
 
 /// Çevrimdışı sınav, öğrenci raporu ve cihazlar arası aktarım araçları.
@@ -52,7 +53,6 @@ class _EgitimAraclariEkraniState extends State<EgitimAraclariEkrani> {
     final rastgele = Random();
     final secilen = List<Ayet>.from(tum)..shuffle(rastgele);
     final sorular = secilen.take(10).toList();
-    final cevaplar = <int, int>{};
     final ogrenci = await showDialog<String?>(
       context: context,
       builder: (c) {
@@ -116,7 +116,7 @@ class _EgitimAraclariEkraniState extends State<EgitimAraclariEkrani> {
     final metin = const JsonEncoder.withIndent('  ').convert(veri);
     await showDialog<void>(context: context, builder: (c) {
       final controller = TextEditingController(text: metin);
-      return AlertDialog(title: const Text('Yedekleme kodu'), content: SizedBox(width: 520,
+      return AlertDialog(title: const Text('Yedeğiniz hazır'), content: SizedBox(width: 520,
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Bu metni kopyalayıp güvenli bir yerde saklayın. Başka telefonda “Yedeği içe aktar” ile kullanabilirsiniz.'),
           const SizedBox(height: 10),
@@ -159,50 +159,91 @@ class _EgitimAraclariEkraniState extends State<EgitimAraclariEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    if (_yukleniyor) return const Scaffold(body: Center(child: CircularProgressIndicator()));
-    final atanan = _sinavlar.where((s) => (s['ogrenci'] as String? ?? '').isNotEmpty).toList();
+    if (_yukleniyor) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    Widget baslik(String s) => Padding(
+        padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+        child: Text(s, style: t.titleMedium));
     return Scaffold(
-      appBar: AppBar(title: const Text('Sınavlar ve Raporlar')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        Card(child: ListTile(leading: const CircleAvatar(child: Icon(Icons.quiz_rounded)), title: const Text('Kur’an ezber sınavı'), subtitle: const Text('10 rastgele ayet üzerinden sure ve ayet numarası bilgini ölç.'), trailing: const Icon(Icons.chevron_right), onTap: _sinavBaslat)),
-        const SizedBox(height: 14),
-        _baslik('Sınav geçmişi', Icons.assessment_rounded),
-        if (_sinavlar.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Henüz sınav sonucu yok.')))
-        else ..._sinavlar.take(30).map((s) => Card(child: ListTile(
-          leading: CircleAvatar(child: Text('${s['yuzde'] ?? 0}%')),
-          title: Text('${s['dogru'] ?? 0} / ${s['toplam'] ?? 10} doğru'),
-          subtitle: Text('${(s['ogrenci'] as String? ?? '').isEmpty ? 'Kişisel çalışma' : s['ogrenci']} · ${_tarih(s['tarih'] as String?)}'),
-        ))),
-        const SizedBox(height: 14),
-        _baslik('Öğrenci başarı raporları', Icons.groups_rounded),
-        if (_ogrenciler.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Öğrenci kaydı bulunamadı. Ezber Programı bölümünden öğrenci ekleyebilirsiniz.')))
-        else ..._ogrenciler.map((o) {
-          final ad = o['ad'] as String? ?? 'Öğrenci';
-          final sayfa = (o['sayfa'] as num?)?.toInt() ?? 1;
-          final hedef = (o['hedef'] as num?)?.toInt() ?? 1;
-          final yuzde = (o['sonSinav'] as num?)?.toInt();
-          final adet = atanan.where((s) => s['ogrenci'] == ad).length;
-          return Card(child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(ad, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 16, runSpacing: 8, children: [Text('Son ezber: $sayfa. sayfa'), Text('Günlük hedef: $hedef sayfa'), Text('Sınav sayısı: $adet'), Text('Son sınav: ${yuzde == null ? 'Henüz yok' : '%$yuzde'}')]),
-            if ((o['not'] as String? ?? '').isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text('Öğretmen notu: ${o['not']}')),
-          ])));
-        }),
-        const SizedBox(height: 14),
-        _baslik('Yedekleme ve cihazlar arası aktarım', Icons.sync_rounded),
-        Card(child: Column(children: [
-          ListTile(leading: const Icon(Icons.upload_rounded), title: const Text('Yedek oluştur ve paylaş'), subtitle: const Text('Öğrenci, hedef ve çalışma kayıtlarını JSON metni olarak kopyala.'), onTap: _yedekOlustur),
-          const Divider(height: 1),
-          ListTile(leading: const Icon(Icons.download_rounded), title: const Text('Yedeği içe aktar'), subtitle: const Text('Başka cihazdan gelen yedek metnini yükle.'), onTap: _yedekIceAktar),
-        ])),
-        const SizedBox(height: 12),
-        const Text('Bilgi: Bu sürümde gerçek zamanlı bulut eşitlemesi ve çevrim içi öğretmen hesabı yoktur. Yedekleme, kullanıcı tarafından paylaşılan metin üzerinden cihazlar arasında aktarım sağlar.', style: TextStyle(fontSize: 12)),
-      ]),
+      appBar: AppBar(title: const Text('Sınav ve Raporlar')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          AppCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Ayet numarası sınavı', style: t.titleLarge),
+                const SizedBox(height: 4),
+                const Text('Rastgele 10 ayetin numarasını bulun.'),
+                const SizedBox(height: 16),
+                FilledButton(
+                    onPressed: _sinavBaslat, child: const Text('Sınavı başlat')),
+              ],
+            ),
+          ),
+          baslik('Sonuçlar'),
+          if (_sinavlar.isEmpty)
+            const AppCard(child: Text('Henüz sınav çözmediniz.'))
+          else
+            ListeKarti(children: [
+              for (final s in _sinavlar.take(30))
+                ListTile(
+                  title: Text((s['ogrenci'] as String? ?? '').isEmpty
+                      ? 'Kişisel çalışma'
+                      : '${s['ogrenci']}'),
+                  subtitle: Text('${_tarih(s['tarih'] as String?)} · '
+                      '${s['dogru'] ?? 0} / ${s['toplam'] ?? 10} doğru'),
+                  trailing: Text('%${s['yuzde'] ?? 0}',
+                      style: t.titleLarge?.copyWith(color: cs.primary)),
+                ),
+            ]),
+          if (_ogrenciler.isNotEmpty) ...[
+            baslik('Öğrenciler'),
+            ListeKarti(children: [
+              for (final o in _ogrenciler)
+                ListTile(
+                  leading: NumaraRozeti('${o['sayfa'] ?? 1}'),
+                  title: Text(o['ad'] as String? ?? 'Öğrenci',
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(
+                      '${_sinavlar.where((s) => s['ogrenci'] == o['ad']).length} sınav'
+                      '${(o['not'] as String? ?? '').isEmpty ? '' : '\n${o['not']}'}'),
+                  trailing: o['sonSinav'] == null
+                      ? null
+                      : Text('%${o['sonSinav']}',
+                          style: t.titleLarge?.copyWith(color: cs.primary)),
+                ),
+            ]),
+          ],
+          baslik('Yedek'),
+          ListeKarti(children: [
+            ListTile(
+              leading: const SimgeRozeti(Icons.save_alt_rounded),
+              title: const Text('Yedek oluştur'),
+              subtitle: const Text('Bütün kayıtlarınızı metin olarak kopyalar'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _yedekOlustur,
+            ),
+            ListTile(
+              leading: const SimgeRozeti(Icons.settings_backup_restore_rounded),
+              title: const Text('Yedeği geri yükle'),
+              subtitle: const Text('Kopyaladığınız metni yapıştırın'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: _yedekIceAktar,
+            ),
+          ]),
+          const DipNot('Yeni telefona geçerken yedeği oluşturup kendinize '
+              'gönderin, diğer telefonda geri yükleyin.'),
+        ],
+      ),
     );
   }
 
-  Widget _baslik(String s, IconData i) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(i), const SizedBox(width: 8), Text(s, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
   String _tarih(String? s) { final d = DateTime.tryParse(s ?? ''); if (d == null) return 'Tarih yok'; return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}'; }
 }
 
@@ -231,39 +272,71 @@ class _SinavSayfasiState extends State<_SinavSayfasi> {
         set.add(n);
       }
       while (set.length < 4) {
-        set.add(max(1, a.numara + r.nextInt(9) - 4));
+        set.add(1 + r.nextInt(9));
       }
       final l = set.toList()..shuffle(r);
       return l;
     }).toList();
   }
 
-  void _bitir() {
-    final dogru = _cevaplar.entries.where((e) => e.value == widget.sorular[e.key].numara).length;
-    showDialog<void>(context: context, barrierDismissible: false, builder: (c) => AlertDialog(
-      title: const Text('Sınav tamamlandı'),
-      content: Text('${widget.sorular.length} sorudan $dogru doğru cevap verdiniz.\nBaşarı: %${(dogru * 100 / widget.sorular.length).round()}'),
-      actions: [FilledButton(onPressed: () { Navigator.pop(c); Navigator.pop(context, dogru); }, child: const Text('Sonucu kaydet'))],
-    ));
-  }
+  bool _bitti = false;
+  int get _dogru => _cevaplar.entries
+      .where((e) => e.value == widget.sorular[e.key].numara)
+      .length;
 
   @override
   Widget build(BuildContext context) {
+    final toplam = widget.sorular.length;
+    if (_bitti) {
+      // Geri tuşuyla çıkılsa da sonuç kaydedilir.
+      return PopScope(
+        canPop: false,
+        onPopInvoked: (c) {
+          if (!c) Navigator.pop(context, _dogru);
+        },
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Sınav sonucu')),
+          body: SinavSonucu(
+            dogru: _dogru,
+            toplam: toplam,
+            tekrarYazisi: 'Kaydet ve kapat',
+            onTekrar: () => Navigator.pop(context, _dogru),
+          ),
+        ),
+      );
+    }
     final a = widget.sorular[_soru];
-    return Scaffold(appBar: AppBar(title: Text('Ezber sınavı · ${_soru + 1}/${widget.sorular.length}')),
-      body: ListView(padding: const EdgeInsets.all(18), children: [
-        LinearProgressIndicator(value: (_soru + 1) / widget.sorular.length),
-        const SizedBox(height: 24),
-        Text('Bu ayetin Mushaf’taki ayet numarası kaçtır?', style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 18),
-        Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(a.metin, textAlign: TextAlign.center, textDirection: TextDirection.rtl, style: const TextStyle(fontSize: 27, height: 2, fontFamily: 'Amiri')))),
-        const SizedBox(height: 12),
-        Text('Sure: ${a.sure}. sure', style: const TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 12),
-        for (final n in _secenekler[_soru]) Card(child: RadioListTile<int>(value: n, groupValue: _cevaplar[_soru], title: Text('$n. ayet'), onChanged: (v) => setState(() => _cevaplar[_soru] = v!))),
-        const SizedBox(height: 18),
-        FilledButton.icon(onPressed: _cevaplar.containsKey(_soru) ? () { if (_soru == widget.sorular.length - 1) { _bitir(); } else { setState(() => _soru++); } } : null,
-          icon: Icon(_soru == widget.sorular.length - 1 ? Icons.flag_rounded : Icons.arrow_forward), label: Text(_soru == widget.sorular.length - 1 ? 'Sınavı bitir' : 'Sonraki soru')),
-      ]));
+    final secim = _cevaplar[_soru];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ayet numarası sınavı')),
+      body: SinavDuzeni(
+        key: ValueKey(_soru),
+        soruNo: _soru + 1,
+        toplam: toplam,
+        dogru: _dogru,
+        yanlis: _cevaplar.length - _dogru,
+        soru: '${sureler[a.sure - 1].trAd} suresinin kaçıncı ayeti?',
+        govde: AyetKutusu(a.metin),
+        secenekler: [
+          for (final n in _secenekler[_soru])
+            SecenekKarti(
+              metin: '$n. ayet',
+              durum: secim == null
+                  ? SecenekDurumu.acik
+                  : n == a.numara
+                      ? SecenekDurumu.dogru
+                      : n == secim
+                          ? SecenekDurumu.yanlis
+                          : SecenekDurumu.diger,
+              onTap: () => setState(() => _cevaplar[_soru] = n),
+            ),
+        ],
+        devamYazisi: _soru == toplam - 1 ? 'Sonucu gör' : 'Sonraki soru',
+        onDevam: secim == null
+            ? null
+            : () => setState(
+                () => _soru == toplam - 1 ? _bitti = true : _soru++),
+      ),
+    );
   }
 }

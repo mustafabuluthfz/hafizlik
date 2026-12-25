@@ -449,7 +449,7 @@ class _AnaEkranState extends State<AnaEkran> {
                 _HizliIslem(icon: Icons.manage_search_rounded, ad: 'Sesle ayet bul',
                   renk: const Color(0xFFB8912F),
                   onTap: () => _ac((_) => const SesliAyetBulEkrani())),
-                _HizliIslem(icon: Icons.school_rounded, ad: 'Tecvid akademisi',
+                _HizliIslem(icon: Icons.school_rounded, ad: 'Tecvid öğren',
                   renk: const Color(0xFF386F88), onTap: () => _ac((_) => const TecvidEkrani())),
                 _HizliIslem(icon: Icons.volunteer_activism_rounded, ad: 'Dualar',
                   renk: const Color(0xFF8C687A), onTap: () => _ac((_) => const DualarEkrani())),

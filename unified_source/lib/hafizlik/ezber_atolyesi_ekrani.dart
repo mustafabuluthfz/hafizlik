@@ -5,8 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/mushaf.dart';
-import '../ortak/tema.dart';
 import '../ses/ses_cubugu.dart';
 
 /// Sayfa bazlı ezber, gizleme, sayfa başı/sonu kontrolü ve kişisel ezber listesi.
@@ -24,7 +24,6 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
   int _gizleme = 0; // 0 metin, 1-4 artan gizleme
   bool _soluk = false;
   List<int> _ezberListesi = [];
-  bool _yukleniyor = true;
   late Future<List<Ayet>> _ayetFuture;
 
   @override
@@ -43,7 +42,7 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
       liste = (jsonDecode(raw ?? '[]') as List).map((e) => (e as num).toInt()).toSet().toList()..sort();
     } catch (_) {}
     if (!mounted) return;
-    setState(() { _ezberListesi = liste; _yukleniyor = false; });
+    setState(() => _ezberListesi = liste);
   }
 
   Future<void> _listeyiKaydet() async {
@@ -87,14 +86,14 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
     final ayetler = await _ayetFuture;
     if (!mounted || ayetler.isEmpty) return;
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      title: Text('$_sayfa. sayfa · Başlangıç ve bitiş kontrolü'),
-      content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Önce ayetleri ezberden okumayı deneyin. Ardından kontrol etmek için gösterin.'),
+      title: const Text('İlk ve son ayet'),
+      content: SizedBox(width: 420, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('Önce ezberden okuyun, sonra göstererek kontrol edin.'),
         const SizedBox(height: 14),
         _KontrolAyet(etiket: 'Sayfanın ilk ayeti', ayet: ayetler.first),
         const SizedBox(height: 10),
         _KontrolAyet(etiket: 'Sayfanın son ayeti', ayet: ayetler.last),
-      ])),
+      ]))),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
     ));
   }
@@ -117,52 +116,133 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final listede = _ezberListesi.contains(_sayfa);
+    final mod = _soluk ? 1 : (_gizleme > 0 ? 2 : 0);
     return Scaffold(
-      appBar: AppBar(title: const Text('Ezber Atölyesi'), actions: [
-        IconButton(tooltip: 'Ezber listem', onPressed: _ezberListesiniAc, icon: const Icon(Icons.bookmarks_outlined)),
-        IconButton(tooltip: 'Sayfa seç', onPressed: _sayfaSec, icon: const Icon(Icons.search_rounded)),
-      ]),
+      appBar: AppBar(
+        title: InkWell(
+          onTap: _sayfaSec,
+          borderRadius: BorderRadius.circular(8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('$_sayfa. sayfa', style: t.titleMedium),
+            Text('${HafizlikSira.cuzOf(_sayfa)}. cüz',
+                style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+          ]),
+        ),
+        actions: [
+          IconButton(
+              tooltip: 'Sayfa seç',
+              onPressed: _sayfaSec,
+              icon: const Icon(Icons.search_rounded)),
+          IconButton(
+              tooltip: listede ? 'Ezber listemden çıkar' : 'Ezber listeme ekle',
+              onPressed: _listeyeEkleCikar,
+              icon: Icon(listede
+                  ? Icons.bookmark_rounded
+                  : Icons.bookmark_border_rounded)),
+          PopupMenuButton<int>(
+            tooltip: 'Diğer seçenekler',
+            onSelected: (v) =>
+                v == 0 ? _baslangicSonKontrolu() : _ezberListesiniAc(),
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 0, child: Text('İlk ve son ayeti sına')),
+              PopupMenuItem(value: 1, child: Text('Ezber listem')),
+            ],
+          ),
+        ],
+      ),
       body: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: Column(children: [
-          Row(children: [
-            IconButton(onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null, icon: const Icon(Icons.chevron_left)),
-            Expanded(child: InkWell(onTap: _sayfaSec, child: Column(children: [
-              Text('$_sayfa. Sayfa', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-              Text('${HafizlikSira.cuzOf(_sayfa)}. Cüz', style: const TextStyle()),
-            ]))),
-            IconButton(onPressed: _sayfa < HafizlikSira.toplamSayfa ? () => _sayfayaGit(_sayfa + 1) : null, icon: const Icon(Icons.chevron_right)),
-          ]),
-          const SizedBox(height: 8),
-          Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Ezber kontrol modu', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, children: [
-              ChoiceChip(label: const Text('Metin'), selected: _gizleme == 0 && !_soluk, onSelected: (_) => setState(() { _gizleme = 0; _soluk = false; })),
-              ChoiceChip(label: const Text('Soluk metin'), selected: _soluk, onSelected: (_) => setState(() { _soluk = true; _gizleme = 0; })),
-              ChoiceChip(label: const Text('Ezberden'), selected: _gizleme == 4, onSelected: (_) => setState(() { _gizleme = 4; _soluk = false; })),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<int>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: 0, label: Text('Metin')),
+                ButtonSegment(value: 1, label: Text('Soluk')),
+                ButtonSegment(value: 2, label: Text('Gizli')),
+              ],
+              selected: {mod},
+              onSelectionChanged: (s) => setState(() {
+                _soluk = s.first == 1;
+                _gizleme = s.first == 2 ? 2 : 0;
+              }),
+            ),
+          ),
+        ),
+        if (mod == 2)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+            child: Row(children: [
+              Text('%${_gizleme * 25} gizli', style: t.bodyMedium),
+              Expanded(
+                child: Slider(
+                  value: _gizleme.toDouble(),
+                  min: 1,
+                  max: 4,
+                  divisions: 3,
+                  onChanged: (v) => setState(() => _gizleme = v.round()),
+                ),
+              ),
             ]),
-            if (!_soluk) Row(children: [const Text('Gizleme'), Expanded(child: Slider(value: _gizleme.toDouble(), min: 0, max: 4, divisions: 4,
-              label: _gizleme == 0 ? 'Kapalı' : '${_gizleme * 25}%', onChanged: (v) => setState(() => _gizleme = v.round()))), Text('${_gizleme * 25}%')]),
-            Text(_soluk ? 'Metni soluk göstererek ezberden okumayı deneyin.' : 'Kelimelerin bir kısmını veya tamamını gizleyerek kendinizi sınayın.', style: const TextStyle(fontSize: 12)),
-          ]))),
-          Row(children: [
-            Expanded(child: OutlinedButton.icon(onPressed: _baslangicSonKontrolu, icon: const Icon(Icons.first_page_rounded), label: const Text('Başlangıç / Bitiş'))),
-            const SizedBox(width: 8),
-            Expanded(child: FilledButton.tonalIcon(onPressed: _listeyeEkleCikar, icon: Icon(listede ? Icons.bookmark_remove : Icons.bookmark_add), label: Text(listede ? 'Listeden çıkar' : 'Ezber listeme ekle'))),
-          ]),
-        ])),
-        Expanded(child: FutureBuilder<List<Ayet>>(future: _ayetFuture, builder: (context, snap) {
-          if (snap.hasError) return const Center(child: Text('Kur’an sayfası yüklenemedi.'));
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          if (snap.data!.isEmpty) return const Center(child: Text('Bu sayfada ayet bulunamadı.'));
-          return SingleChildScrollView(padding: const EdgeInsets.fromLTRB(12, 4, 12, 20), child: MushafSayfaGorunumu(
-            key: ValueKey('$_sayfa-$_gizleme-$_soluk'), ayetler: snap.data!, gizliSeviye: _gizleme,
-            solukMod: _soluk));
-        })),
+          ),
+        Expanded(
+          child: FutureBuilder<List<Ayet>>(
+            future: _ayetFuture,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return const BosDurum(
+                    ikon: Icons.error_outline_rounded,
+                    baslik: 'Sayfa yüklenemedi');
+              }
+              if (!snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              return SingleChildScrollView(
+                key: ValueKey(_sayfa),
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Column(children: [
+                  MushafSayfaGorunumu(
+                      key: ValueKey('$_sayfa-$_gizleme-$_soluk'),
+                      ayetler: snap.data!,
+                      gizliSeviye: _gizleme,
+                      solukMod: _soluk),
+                  if (mod == 2)
+                    const DipNot('Gizli kelimeyi görmek için üzerine dokunun.'),
+                ]),
+              );
+            },
+          ),
+        ),
         SesCubugu(key: ValueKey('ezber-ses-$_sayfa'), sayfaNo: _sayfa),
-        if (_yukleniyor) const LinearProgressIndicator(minHeight: 2),
       ]),
+      bottomNavigationBar: Material(
+        color: cs.surface,
+        child: SafeArea(
+          top: false,
+          child: Row(children: [
+            const SizedBox(width: 8),
+            TextButton.icon(
+              onPressed: _sayfa < HafizlikSira.toplamSayfa
+                  ? () => _sayfayaGit(_sayfa + 1)
+                  : null,
+              icon: const Icon(Icons.chevron_left_rounded),
+              label: const Text('Sonraki'),
+            ),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null,
+              iconAlignment: IconAlignment.end,
+              icon: const Icon(Icons.chevron_right_rounded),
+              label: const Text('Önceki'),
+            ),
+            const SizedBox(width: 8),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -177,13 +257,18 @@ class _KontrolAyet extends StatefulWidget {
 class _KontrolAyetState extends State<_KontrolAyet> {
   bool _goster = false;
   @override
-  Widget build(BuildContext context) => Card(color: Theme.of(context).cardColor,
-    child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Text(widget.etiket, style: const TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 6),
-      Text(_goster ? widget.ayet.metin : '••••••••••••••••', textDirection: TextDirection.rtl,
-        textAlign: TextAlign.center, style: const TextStyle(fontFamily: 'Amiri', fontSize: 23, height: 1.8)),
-      Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => setState(() => _goster = !_goster),
-        child: Text(_goster ? 'Gizle' : 'Ayetin doğrusunu göster'))),
-    ])));
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(widget.etiket,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          if (_goster)
+            AyetKutusu(widget.ayet.metin, boyut: 23)
+          else
+            OutlinedButton(
+                onPressed: () => setState(() => _goster = true),
+                child: const Text('Göster')),
+        ],
+      );
 }

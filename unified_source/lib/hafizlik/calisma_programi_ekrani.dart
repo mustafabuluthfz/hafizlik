@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../ortak/tema.dart';
+import '../ortak/bilesenler.dart';
 
 /// Günlük/haftalık hedefleri ve cihaz üzerinde tutulan öğrenci kayıtlarını yönetir.
 /// Kayıtlar yereldir; herhangi bir sunucuya gönderilmez.
@@ -31,6 +31,7 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
   Timer? _sayac;
   DateTime? _sayacBaslangici;
   int _gecenSaniye = 0;
+  int _sayacTabani = 0;
 
   String get _bugun => _tarihAnahtari(DateTime.now());
   String _tarihAnahtari(DateTime t) =>
@@ -48,6 +49,8 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
   @override
   void dispose() {
     _sayac?.cancel();
+    // Ekrandan çıkınca son saniyeler kaybolmasın.
+    if (_sayacBaslangici != null) _gunlukKaydiSaniyeYaz();
     super.dispose();
   }
 
@@ -113,9 +116,11 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
       _gunlukKaydiSaniyeYaz();
     } else {
       _sayacBaslangici = DateTime.now();
+      _sayacTabani = _gecenSaniye;
       _sayac = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
-        setState(() => _gecenSaniye++);
+        setState(() => _gecenSaniye = _sayacTabani +
+            DateTime.now().difference(_sayacBaslangici!).inSeconds);
         if (_gecenSaniye % 15 == 0) _gunlukKaydiSaniyeYaz();
       });
     }
@@ -206,83 +211,244 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    if (_yukleniyor) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (_yukleniyor) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     final kayit = _bugunKaydi;
     final gorevler = Map<String, dynamic>.from(kayit['gorevler'] as Map? ?? {});
-    final tamam = gorevler.values.where((v) => v == true).length;
-    final haftalikTamam = _toplamSayfa('hafta');
-    final aylikTamam = _toplamSayfa('ay');
+    final tamam = _gorevler.where((g) => gorevler[g.$1] == true).length;
     final bugunSayfa = (kayit['sayfa'] as num?)?.toInt() ?? 0;
+    final calisiyor = _sayacBaslangici != null;
+    Widget baslik(String s, {Widget? sag}) => Padding(
+          padding: const EdgeInsets.fromLTRB(4, 24, 0, 8),
+          child: Row(children: [
+            Expanded(child: Text(s, style: t.titleMedium)),
+            if (sag != null) sag,
+          ]),
+        );
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Ezber Programı ve Öğrenciler')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        _baslik('Günlük çalışma planı', Icons.today_rounded),
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          _hedefSatiri('Günlük ezber hedefi', _gunluk, 1, 10, 'sayfa', (v) => _kaydetHedef('gunluk', v)),
-          const Divider(height: 24),
-          _hedefSatiri('Haftalık ezber hedefi', _haftalik, 1, 70, 'sayfa', (v) => _kaydetHedef('haftalik', v)),
-          const Divider(height: 24),
-          _hedefSatiri('Aylık ezber hedefi', _aylik, 1, 300, 'sayfa', (v) => _kaydetHedef('aylik', v)),
+      appBar: AppBar(title: const Text('Ezber Programı')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(
+                    child: Text('Bugün ezberlenen', style: t.titleMedium),
+                  ),
+                  IconButton(
+                    tooltip: 'Bir sayfa azalt',
+                    onPressed: bugunSayfa > 0
+                        ? () => _bugunSayfaKaydet(bugunSayfa - 1)
+                        : null,
+                    icon: const Icon(Icons.remove_rounded),
+                  ),
+                  SizedBox(
+                    width: 40,
+                    child: Text('$bugunSayfa',
+                        textAlign: TextAlign.center, style: t.headlineSmall),
+                  ),
+                  IconButton.filled(
+                    tooltip: 'Bir sayfa ekle',
+                    style: IconButton.styleFrom(
+                        backgroundColor: cs.primary,
+                        foregroundColor: cs.onPrimary),
+                    onPressed: () => _bugunSayfaKaydet(bugunSayfa + 1),
+                    icon: const Icon(Icons.add_rounded),
+                  ),
+                ]),
+                const SizedBox(height: 16),
+                _hedefIlerleme('Bugün', bugunSayfa, _gunluk),
+                const SizedBox(height: 14),
+                _hedefIlerleme('Bu hafta', _toplamSayfa('hafta'), _haftalik),
+                const SizedBox(height: 14),
+                _hedefIlerleme('Bu ay', _toplamSayfa('ay'), _aylik),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                      onPressed: _hedefleriDuzenle,
+                      child: const Text('Hedefleri değiştir')),
+                ),
+              ]),
+            ),
+          ),
           const SizedBox(height: 12),
-          _hedefIlerleme('Günlük ezber', bugunSayfa, _gunluk),
-          const SizedBox(height: 8),
-          _hedefIlerleme('Haftalık ezber', haftalikTamam, _haftalik),
-          const SizedBox(height: 8),
-          _hedefIlerleme('Aylık ezber', aylikTamam, _aylik),
-        ]))),
-        const SizedBox(height: 10),
-        Card(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), child: Row(children: [const Expanded(child: Text('Bugün ezberlenen sayfa', style: TextStyle(fontWeight: FontWeight.w600))), IconButton(onPressed: bugunSayfa > 0 ? () => _bugunSayfaKaydet(bugunSayfa - 1) : null, icon: const Icon(Icons.remove_circle_outline)), Text('$bugunSayfa', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)), IconButton(onPressed: () => _bugunSayfaKaydet(bugunSayfa + 1), icon: const Icon(Icons.add_circle_outline))]))),
-        const SizedBox(height: 18),
-        _baslik('Bugünün görevleri', Icons.checklist_rounded),
-        Card(child: Column(children: [
-          _gorev('Yeni ezberini çalış', 'ezber', gorevler),
-          const Divider(height: 1),
-          _gorev('Önceki ezberleri tekrar et', 'tekrar', gorevler),
-          const Divider(height: 1),
-          _gorev('Ders Dinlet ile kontrol et', 'dinlet', gorevler),
-          const Divider(height: 1),
-          _gorev('Bulmaca ile kendini sına', 'sinav', gorevler),
-          Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-            Expanded(child: Text('$tamam / 4 görev tamamlandı', style: const TextStyle(fontWeight: FontWeight.w600))),
-            SizedBox(width: 100, child: LinearProgressIndicator(value: tamam / 4, minHeight: 7)),
-          ])),
-        ])),
-        const SizedBox(height: 18),
-        _baslik('Çalışma süresi', Icons.timer_outlined),
-        Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-          Expanded(child: Text(_sure(_gecenSaniye), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))),
-          FilledButton.icon(onPressed: _sayaciDegistir, icon: Icon(_sayacBaslangici == null ? Icons.play_arrow : Icons.pause), label: Text(_sayacBaslangici == null ? 'Başlat' : 'Duraklat')),
-        ]))),
-        const SizedBox(height: 18),
-        Row(children: [Expanded(child: _baslik('Öğrenci takibi', Icons.groups_rounded)), IconButton(onPressed: () => _ogrenciEkle(), icon: const Icon(Icons.person_add_alt_1), tooltip: 'Öğrenci ekle')]),
-        if (_ogrenciler.isEmpty)
-          Card(child: Padding(padding: const EdgeInsets.all(18), child: Column(children: [const Text('Henüz öğrenci eklenmedi.'), const SizedBox(height: 8), OutlinedButton.icon(onPressed: () => _ogrenciEkle(), icon: const Icon(Icons.add), label: const Text('İlk öğrenciyi ekle'))])))
-        else
-          for (var i = 0; i < _ogrenciler.length; i++) _ogrenciKarti(i),
-        const SizedBox(height: 18),
-        const Text('Not: Bu ekrandaki öğrenci kayıtları ve çalışma planı yalnızca bu cihazda saklanır. Ders Dinlet sonuçları yardımcı bir otomatik değerlendirmedir; hocanın yerini tutmaz.', style: TextStyle(fontSize: 12)),
-      ]),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Bugünkü çalışma süresi',
+                          style: t.bodyMedium
+                              ?.copyWith(color: cs.onSurfaceVariant)),
+                      Text(_sure(_gecenSaniye),
+                          style: t.headlineSmall?.copyWith(fontFeatures: const [
+                            FontFeature.tabularFigures()
+                          ])),
+                    ],
+                  ),
+                ),
+                calisiyor
+                    ? OutlinedButton(
+                        onPressed: _sayaciDegistir,
+                        child: const Text('Duraklat'))
+                    : FilledButton(
+                        onPressed: _sayaciDegistir,
+                        child: const Text('Başlat')),
+              ]),
+            ),
+          ),
+          baslik('Bugünün görevleri',
+              sag: Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: Text('$tamam / ${_gorevler.length}',
+                    style: TextStyle(color: cs.onSurfaceVariant)),
+              )),
+          ListeKarti(children: [
+            for (final (anahtar, ad) in _gorevler)
+              CheckboxListTile(
+                value: gorevler[anahtar] == true,
+                onChanged: (v) => _gunlukGorev(anahtar, v ?? false),
+                title: Text(ad),
+                controlAffinity: ListTileControlAffinity.leading,
+              ),
+          ]),
+          baslik('Öğrenciler',
+              sag: _ogrenciler.isEmpty
+                  ? null
+                  : TextButton(
+                      onPressed: () => _ogrenciEkle(),
+                      child: const Text('Ekle'))),
+          if (_ogrenciler.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('Hocaysanız öğrencilerinizin son sayfasını, '
+                        'hedefini ve notlarını burada tutabilirsiniz.'),
+                    const SizedBox(height: 16),
+                    OutlinedButton(
+                        onPressed: () => _ogrenciEkle(),
+                        child: const Text('Öğrenci ekle')),
+                  ],
+                ),
+              ),
+            )
+          else
+            ListeKarti(children: [
+              for (var i = 0; i < _ogrenciler.length; i++) _ogrenciSatiri(i),
+            ]),
+          const DipNot('Kayıtlar yalnızca bu telefonda saklanır.'),
+        ],
+      ),
     );
   }
 
-  Widget _baslik(String metin, IconData ikon) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [Icon(ikon), const SizedBox(width: 8), Text(metin, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
+  static const _gorevler = [
+    ('ezber', 'Yeni ezberi çalış'),
+    ('tekrar', 'Eski ezberi tekrar et'),
+    ('dinlet', 'Dersi dinlet'),
+    ('sinav', 'Bulmacayla kendini sına'),
+  ];
 
-  Widget _hedefSatiri(String baslik, int deger, int min, int max, String birim, ValueChanged<int> degistir) => Row(children: [Expanded(child: Text(baslik, style: const TextStyle(fontWeight: FontWeight.w600))), IconButton(onPressed: deger > min ? () => degistir(deger - 1) : null, icon: const Icon(Icons.remove_circle_outline)), Text('$deger $birim', style: const TextStyle(fontWeight: FontWeight.w700)), IconButton(onPressed: deger < max ? () => degistir(deger + 1) : null, icon: const Icon(Icons.add_circle_outline))]);
+  Future<void> _hedefleriDuzenle() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (_) => StatefulBuilder(
+          builder: (c, yenile) {
+            Widget satir(String ad, int deger, int enCok, String alan) =>
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(ad),
+                  subtitle: Text('$deger sayfa'),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: 'Azalt',
+                      onPressed: deger > 1
+                          ? () async {
+                              await _kaydetHedef(alan, deger - 1);
+                              yenile(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_rounded),
+                    ),
+                    IconButton(
+                      tooltip: 'Artır',
+                      onPressed: deger < enCok
+                          ? () async {
+                              await _kaydetHedef(alan, deger + 1);
+                              yenile(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.add_rounded),
+                    ),
+                  ]),
+                );
+            return SafeArea(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 0, 12, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Ezber hedefleri',
+                        style: Theme.of(c).textTheme.titleLarge),
+                    satir('Günlük', _gunluk, 10, 'gunluk'),
+                    satir('Haftalık', _haftalik, 70, 'haftalik'),
+                    satir('Aylık', _aylik, 300, 'aylik'),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
 
-  Widget _hedefIlerleme(String baslik, int deger, int hedef) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [Text(baslik), Text('$deger / $hedef')]), const SizedBox(height: 5), LinearProgressIndicator(value: hedef == 0 ? 0.0 : (deger / hedef).clamp(0.0, 1.0).toDouble(), minHeight: 6)]);
+  Widget _hedefIlerleme(String ad, int deger, int hedef) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(ad)),
+          Text('$deger / $hedef sayfa',
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        ]),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          value: hedef == 0 ? 0 : (deger / hedef).clamp(0.0, 1.0).toDouble(),
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+        ),
+      ]);
 
-  Widget _gorev(String baslik, String anahtar, Map<String, dynamic> gorevler) => CheckboxListTile(value: gorevler[anahtar] == true, onChanged: (v) => _gunlukGorev(anahtar, v ?? false), title: Text(baslik), controlAffinity: ListTileControlAffinity.leading, dense: true);
-
-  Widget _ogrenciKarti(int i) {
+  Widget _ogrenciSatiri(int i) {
     final o = _ogrenciler[i];
     final sayfa = (o['sayfa'] as num?)?.toInt() ?? 1;
     final hedef = (o['hedef'] as num?)?.toInt() ?? 1;
-    return Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
-      leading: CircleAvatar(backgroundColor: kYesil.withOpacity(.12), child: const Icon(Icons.school_rounded)),
-      title: Text(o['ad'] as String? ?? 'Öğrenci', style: const TextStyle(fontWeight: FontWeight.w700)),
-      subtitle: Text('Son ezber: $sayfa. sayfa · Günlük hedef: $hedef sayfa${(o['not'] as String? ?? '').isEmpty ? '' : '\n${o['not']}'}'),
-      isThreeLine: (o['not'] as String? ?? '').isNotEmpty,
-      trailing: PopupMenuButton<String>(onSelected: (v) { if (v == 'duzenle') _ogrenciEkle(mevcut: o, indeks: i); if (v == 'sil') _ogrenciSil(i); }, itemBuilder: (_) => const [PopupMenuItem(value: 'duzenle', child: Text('Düzenle')), PopupMenuItem(value: 'sil', child: Text('Sil'))]),
-    ));
+    final not = o['not'] as String? ?? '';
+    return ListTile(
+      leading: NumaraRozeti('$sayfa'),
+      title: Text(o['ad'] as String? ?? 'Öğrenci',
+          style: const TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: Text(
+          'Günde $hedef sayfa${not.isEmpty ? '' : '\n$not'}'),
+      onTap: () => _ogrenciEkle(mevcut: o, indeks: i),
+      trailing: IconButton(
+        tooltip: 'Öğrenciyi sil',
+        icon: const Icon(Icons.delete_outline_rounded),
+        onPressed: () => _ogrenciSil(i),
+      ),
+    );
   }
 }

@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import '../ai/ai_hoca_ekrani.dart';
 
 import '../hafizlik/bugunku_sayfa.dart';
-import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
+import '../ortak/bilesenler.dart';
+import '../ortak/ekran_acik.dart';
 import '../ortak/mushaf.dart';
+import '../ortak/tema.dart';
 import 'karsilastirma.dart';
 import 'yerel_kuran_tanima.dart';
 
@@ -18,23 +20,6 @@ class DersEkrani extends StatefulWidget {
 
   @override
   State<DersEkrani> createState() => _DersEkraniState();
-}
-
-class _RenkAciklama extends StatelessWidget {
-  final Color renk;
-  final String yazi;
-  const _RenkAciklama({required this.renk, required this.yazi});
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(width: 9, height: 9, decoration: BoxDecoration(
-        color: renk, shape: BoxShape.circle)),
-      const SizedBox(width: 4),
-      Text(yazi, style: const TextStyle(fontSize: 11)),
-    ],
-  );
 }
 
 class _DersEkraniState extends State<DersEkrani> {
@@ -123,6 +108,7 @@ class _DersEkraniState extends State<DersEkrani> {
   @override
   void dispose() {
     _tanima.kapat();
+    ekraniAcikTut(false);
     super.dispose();
   }
 
@@ -170,6 +156,7 @@ class _DersEkraniState extends State<DersEkrani> {
     });
     try {
       await _tanima.baslat();
+      await ekraniAcikTut(true);
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -205,6 +192,7 @@ class _DersEkraniState extends State<DersEkrani> {
     } catch (e) {
       if (mounted) setState(() => _hata = 'Dinleme durdurulamadı: $e');
     }
+    await ekraniAcikTut(false);
     if (!mounted) return;
     setState(() {
       _analizSuruyor = false;
@@ -252,7 +240,7 @@ class _DersEkraniState extends State<DersEkrani> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_sayfa == null ? 'Ders Dinlet' : 'Ders Dinlet · Sayfa $_sayfa'),
+        title: Text(_sayfa == null ? 'Kelime kontrolü' : 'Kelime kontrolü · $_sayfa. sayfa'),
       ),
       body: _govde(),
     );
@@ -268,264 +256,179 @@ class _DersEkraniState extends State<DersEkrani> {
 
     final durumlar = _sonuc ??
         [for (final k in _kelimeler) KelimeDurumu(k, KelimeDurumuTipi.bekliyor)];
-    final dogruSayisi = durumlar.where((d) => d.durum == KelimeDurumuTipi.dogru).length;
-    final yanlisSayisi = durumlar.where((d) => d.durum == KelimeDurumuTipi.yanlis).length;
-    final atlananSayisi = durumlar.where((d) => d.durum == KelimeDurumuTipi.atlandi).length;
-    final fazlaSayisi = _sonuc == null ? 0 : fazlaKelimeSayisi(_kelimeler, '$_kesin $_anlik');
+    int say(KelimeDurumuTipi t) => durumlar.where((d) => d.durum == t).length;
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final bitti = !_dinliyor && !_analizSuruyor;
+    final metinVar = _kesin.trim().isNotEmpty;
 
-    return Column(
-      children: [
-        Card(
-          margin: const EdgeInsets.all(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Cüz ${HafizlikSira.cuzOf(_sayfa!)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                Flexible(
-                  child: Text(_sonuc == null && !_dinliyor
-                      ? 'Kur’an modeli hazır · Başlamak için mikrofon düğmesine dokunun'
-                      : 'Eşleşen: $dogruSayisi · Kontrol: ${yanlisSayisi + atlananSayisi} · Ek algılama: $fazlaSayisi',
-                    textAlign: TextAlign.end,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        if (_sonuc != null && _kelimeler.isNotEmpty)
-          Padding(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              LinearProgressIndicator(value: dogruSayisi / _kelimeler.length,
-                minHeight: 6, borderRadius: BorderRadius.circular(10)),
-              const SizedBox(height: 5),
-              Text('Algılanan ve eşleşen kelime: $dogruSayisi / ${_kelimeler.length} · '
-                  'Hareke notu için bir kelimeye dokunun; otomatik hareke tespiti yapılmaz.',
-                style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            ])),
-        if (_hata != null)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(_hata!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-          ),
-        if (_dinliyor)
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Text('Ezberden okuyun. Sayfa gizlidir; bitirdiğinizde sonuçlar açılacak.'),
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-          child: Wrap(spacing: 12, runSpacing: 4, children: const [
-            _RenkAciklama(renk: Colors.green, yazi: 'Harfler eşleşti'),
-            _RenkAciklama(renk: Colors.orange, yazi: 'Farklı algılandı'),
-            _RenkAciklama(renk: Colors.brown, yazi: 'Algılanmadı'),
-            _RenkAciklama(renk: Colors.blueGrey, yazi: 'Henüz okunmadı'),
-          ]),
-        ),
-        const Padding(
-          padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
-          child: Text(
-            'Harf eşleşmeleri gösterilir; farklı algılanan kelimeler kesin okuma hatası değildir. Hareke ve tecvid bu ses modeliyle ölçülemez.',
-            style: TextStyle(fontSize: 12),
-          ),
-        ),
-        Expanded(
-          child: _dinliyor
-              ? Center(
-                  child: Card(
-                    margin: const EdgeInsets.all(24),
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Icon(Icons.visibility_off, size: 32),
-                          SizedBox(height: 14),
-                          Text('EZBER MODU', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                          SizedBox(height: 8),
-                          Text('Sayfa gizlendi. Model Arapça okumanızı cihazda çözümlüyor. Sonuçlar bitince gösterilecek.', textAlign: TextAlign.center),
-                        ],
-                      ),
+    return Column(children: [
+      Expanded(
+        child: _dinliyor || _analizSuruyor
+            ? BosDurum(
+                ikon: _dinliyor ? Icons.mic_rounded : Icons.hourglass_top_rounded,
+                baslik: _dinliyor ? 'Sizi dinliyorum' : 'Değerlendiriliyor',
+                aciklama: _dinliyor
+                    ? 'Ezberden okuyun. Sayfa, dersi bitirince açılır.'
+                    : 'Son kelimeler çözümleniyor.',
+              )
+            : ListView(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                children: [
+                  if (_hata != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(_hata!, style: TextStyle(color: cs.error)),
+                    ),
+                  if (_sonuc != null) ...[
+                    OlcumKarti(children: [
+                      Olcum('${say(KelimeDurumuTipi.dogru)}', 'eşleşti'),
+                      Olcum('${say(KelimeDurumuTipi.yanlis)}', 'farklı'),
+                      Olcum('${say(KelimeDurumuTipi.atlandi)}', 'duyulmadı'),
+                      Olcum('${fazlaKelimeSayisi(_kelimeler, _kesin)}', 'fazla'),
+                    ]),
+                    const SizedBox(height: 12),
+                  ],
+                  Container(
+                    decoration: BoxDecoration(
+                      color: kKagitRengi,
+                      border: Border.all(color: kAltin.withOpacity(.6)),
+                      borderRadius: BorderRadius.circular(19),
+                    ),
+                    padding: const EdgeInsets.all(16),
+                    child: Text.rich(
+                      TextSpan(children: [
+                        for (var i = 0; i < durumlar.length; i++)
+                          TextSpan(
+                            text: '${durumlar[i].metin} ',
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () =>
+                                  _kelimeAciklamaGoster(durumlar[i], i),
+                            style: TextStyle(
+                              color: switch (durumlar[i].durum) {
+                                KelimeDurumuTipi.dogru => Colors.green.shade800,
+                                KelimeDurumuTipi.yanlis =>
+                                  Colors.deepOrange.shade800,
+                                KelimeDurumuTipi.atlandi =>
+                                  Colors.blueGrey.shade600,
+                                KelimeDurumuTipi.bekliyor => kKagitYazisi,
+                              },
+                              backgroundColor: _harekeNotlu.contains(i)
+                                  ? Colors.amber.withOpacity(.35)
+                                  : null,
+                            ),
+                          ),
+                      ]),
+                      textAlign: TextAlign.justify,
+                      textDirection: TextDirection.rtl,
+                      style: const TextStyle(
+                          fontFamily: kMushafFontu, fontSize: 25, height: 2.1),
                     ),
                   ),
-                )
-              : SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(12, 4, 12, 16),
-            child: Container(
-              decoration: BoxDecoration(
-                color: kKagitRengi,
-                border: Border.all(color: Colors.brown.shade300, width: 2),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              padding: const EdgeInsets.all(16),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    for (var kelimeI = 0; kelimeI < durumlar.length; kelimeI++)
-                      TextSpan(
-                        text: '${durumlar[kelimeI].metin} ',
-                        recognizer: TapGestureRecognizer()
-                          ..onTap = () => _kelimeAciklamaGoster(durumlar[kelimeI], kelimeI),
-                        style: TextStyle(
-                          color: switch (durumlar[kelimeI].durum) {
-                            KelimeDurumuTipi.dogru => Colors.green.shade800,
-                            KelimeDurumuTipi.yanlis => Colors.orange.shade900,
-                            KelimeDurumuTipi.atlandi => Colors.brown.shade700,
-                            KelimeDurumuTipi.bekliyor => kKagitYazisi,
-                          },
-                          fontWeight: durumlar[kelimeI].durum == KelimeDurumuTipi.bekliyor
-                              ? FontWeight.normal : FontWeight.bold,
-                          backgroundColor: _harekeNotlu.contains(kelimeI)
-                              ? Colors.amber.withOpacity(.35)
-                              : durumlar[kelimeI].durum == KelimeDurumuTipi.dogru
-                                  ? Colors.green.withOpacity(0.08) : null,
-                          decoration: _harekeNotlu.contains(kelimeI)
-                              ? TextDecoration.underline : TextDecoration.none,
-                          decorationColor: const Color(0xFFB86E24),
-                          decorationThickness: 2.0,
+                  if (_sonuc != null && metinVar) ...[
+                    const SizedBox(height: 16),
+                    ListeKarti(children: [
+                      ListTile(
+                        title: const Text('Algılanan metin'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: _algilananiGoster,
+                      ),
+                      ListTile(
+                        title: const Text('Tekrar önerileri'),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => AiHocaEkrani(
+                              sayfa: _sayfa,
+                              beklenenMetin: _kelimeler.join(' '),
+                              taninanMetin: _kesin,
+                            ),
+                          ),
                         ),
                       ),
+                      ListTile(
+                        title: const Text('Hareke hatası notu'),
+                        subtitle: Text('$_harekeHatalari not'),
+                        trailing: const Icon(Icons.add_rounded),
+                        onTap: () => _hataEkle('hareke'),
+                      ),
+                      ListTile(
+                        title: const Text('Tecvid hatası notu'),
+                        subtitle: Text('$_tecvidHatalari not'),
+                        trailing: const Icon(Icons.add_rounded),
+                        onTap: () => _hataEkle('tecvid'),
+                      ),
+                    ]),
                   ],
-                ),
-                textAlign: TextAlign.justify,
-                textDirection: TextDirection.rtl,
-                style: const TextStyle(
-                  fontFamily: kMushafFontu,
-                  fontSize: 24,
-                  height: 2.1,
-                ),
-              ),
-            ),
-          ),
-        ),
-        if (!_dinliyor && !_analizSuruyor && _sonuc != null && _kesin.trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-            child: OutlinedButton.icon(
-              icon: const Icon(Icons.fact_check_outlined),
-              label: const Text('Modelin algıladığı metni incele'),
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                showDragHandle: true,
-                isScrollControlled: true,
-                builder: (ctx) => SafeArea(child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .65),
-                    child: SingleChildScrollView(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text('Ses tanıma çıktısı', style: Theme.of(ctx).textTheme.titleLarge),
-                        const SizedBox(height: 8),
-                        const Text('Bu metin modelin tahminidir, kesin transkript değildir. Hareke bilgisi içermez.'),
-                        const SizedBox(height: 12),
-                        SelectableText(_kesin, textDirection: TextDirection.rtl,
-                          style: const TextStyle(fontFamily: kMushafFontu, fontSize: 24, height: 1.8)),
-                      ],
-                    )),
-                  ),
-                )),
-              ),
-            ),
-          ),
-        if (!_dinliyor && !_analizSuruyor && _sonuc != null && _kesin.trim().isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => AiHocaEkrani(
-                      sayfa: _sayfa,
-                      beklenenMetin: _kelimeler.join(' '),
-                      taninanMetin: _kesin,
-                    ),
-                  ),
-                ),
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('Yapay zekâ hafızlık hocasına danış'),
-              ),
-            ),
-          ),
-        if (!_dinliyor) Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('Hareke: otomatik ölçülemez · Elle not: $_harekeHatalari · Tecvid notu: $_tecvidHatalari',
-                textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 6),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: _sonuc == null ? null : () => _hataEkle('hareke'),
-                  icon: const Icon(Icons.spellcheck), label: const Text('Hareke notu +1')),
-                ),
-                const SizedBox(width: 8),
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: _sonuc == null ? null : () => _hataEkle('tecvid'),
-                  icon: const Icon(Icons.record_voice_over), label: const Text('Tecvid hatası +1')),
-                ),
-              ]),
-              const SizedBox(height: 3),
-              const Text('Hareke veya şedde kontrolü için kelimeye dokunun. Bu notlar el ile işaretlenir; ses modeli telaffuz doğruluğunu kanıtlamaz.',
-                style: TextStyle(fontSize: 12), textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-          child: Row(children: [
-            const Icon(Icons.offline_bolt_rounded, size: 18, color: Colors.green),
-            const SizedBox(width: 8),
-            const Expanded(child: Text(
-              'Kur’an ses modeli cihazda çalışır · İnternet ve harici sunucu gerekmez',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-            )),
-            if (_analizSuruyor) const SizedBox(
-              width: 16, height: 16,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            ),
-          ]),
-        ),
-        if (_analizSuruyor) const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 14),
-          child: Text('Son ses parçaları cihazda çözümleniyor...',
-            style: TextStyle(fontSize: 11)),
-        ),
-        SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: (!_sesHazir || _analizSuruyor)
-                        ? null
-                        : (_dinliyor ? _dinlemeyiDurdur : _dinlemeyiBaslat),
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(52),
-                      backgroundColor: _dinliyor ? Colors.red.shade700 : null,
-                    ),
-                    icon: Icon(_dinliyor ? Icons.stop : Icons.mic),
-                    label: Text(_dinliyor ? 'Dersi bitir' : 'Ders Dinlet'),
-                  ),
-                ),
-                if (_sonuc != null || _kesin.isNotEmpty || _anlik.isNotEmpty) ...[
-                  const SizedBox(width: 12),
-                  OutlinedButton(
-                    onPressed: (_dinliyor || _analizSuruyor) ? null : _sifirla,
-                    child: const Text('Sıfırla'),
-                  ),
+                  const DipNot('Bu kontrol yalnızca harflere bakar; hareke ve '
+                      'tecvidi değerlendirmez. Ayrıntılı sonuç için Ders '
+                      'Dinlet’i kullanın.'),
                 ],
-              ],
+              ),
+      ),
+      SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Row(children: [
+          if (bitti && (_sonuc != null || metinVar)) ...[
+            Expanded(
+              child: OutlinedButton(
+                onPressed: _sifirla,
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56)),
+                child: const Text('Temizle'),
+              ),
+            ),
+            const SizedBox(width: 12),
+          ],
+          Expanded(
+            flex: 2,
+            child: FilledButton.icon(
+              onPressed: !_sesHazir || _analizSuruyor
+                  ? null
+                  : (_dinliyor ? _dinlemeyiDurdur : _dinlemeyiBaslat),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56),
+                backgroundColor: _dinliyor ? cs.error : null,
+                foregroundColor: _dinliyor ? cs.onError : null,
+              ),
+              icon: Icon(_dinliyor ? Icons.stop_rounded : Icons.mic_rounded),
+              label: Text(_dinliyor ? 'Dersi bitir' : 'Okumaya başla',
+                  style: t.labelLarge?.copyWith(
+                      color: _dinliyor ? cs.onError : cs.onPrimary)),
+            ),
+          ),
+        ]),
+      ),
+    ]);
+  }
+
+  void _algilananiGoster() => showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        isScrollControlled: true,
+        builder: (c) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(c).height * .7),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Algılanan metin',
+                      style: Theme.of(c).textTheme.titleLarge),
+                  const SizedBox(height: 12),
+                  SelectableText(_kesin,
+                      textDirection: TextDirection.rtl,
+                      style: const TextStyle(
+                          fontFamily: kMushafFontu,
+                          fontSize: 24,
+                          height: 1.9)),
+                ],
+              ),
             ),
           ),
         ),
-      ],
-    );
-  }
+      );
 }

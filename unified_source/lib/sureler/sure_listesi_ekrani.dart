@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ortak/bilesenler.dart';
 import '../ortak/uygulama.dart';
 import '../bulmaca/sureler.dart';
 import '../hafizlik/quran_veri.dart';
@@ -40,54 +41,51 @@ class _SureListesiEkraniState extends State<SureListesiEkrani> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Sureler')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
-              onChanged: (v) => setState(() => _ara = v.trim()),
-              decoration: InputDecoration(
-                hintText: 'Sure adı veya numarası',
-                prefixIcon: const Icon(AppIkonlari.arama),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: kAltin.withOpacity(0.4)),
-                ),
-              ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: TextField(
+            onChanged: (v) => setState(() => _ara = v.trim()),
+            textInputAction: TextInputAction.search,
+            decoration: const InputDecoration(
+              hintText: 'Sure adı veya numarası',
+              prefixIcon: Icon(AppIkonlari.arama),
             ),
           ),
-          Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              itemCount: liste.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, i) {
-                final s = liste[i];
-                return Card(
-                  child: ListTile(
-                    onTap: () => _ac(s.no),
-                    leading: CircleAvatar(
-                      backgroundColor: kYesil.withOpacity(0.12),
-                      child: Text('${s.no}',
+        ),
+        Expanded(
+          child: liste.isEmpty
+              ? const BosDurum(
+                  ikon: AppIkonlari.arama, baslik: 'Bu isimde sure bulunamadı')
+              : ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: liste.length,
+                  itemBuilder: (context, i) {
+                    final s = liste[i];
+                    return ListeKartiSatiri(
+                      sira: i,
+                      toplam: liste.length,
+                      child: ListTile(
+                        onTap: () => _ac(s.no),
+                        leading: NumaraRozeti('${s.no}'),
+                        title: Text(s.trAd,
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text('${s.trAnlam} · ${s.ayetSayisi} ayet'),
+                        trailing: Text(
+                          s.ad,
+                          textDirection: TextDirection.rtl,
                           style: TextStyle(
-                              color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
-                    ),
-                    title: Text(s.trAd,
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text('${s.trAnlam} · ${s.ayetSayisi} ayet'),
-                    trailing: Text(
-                      s.ad,
-                      textDirection: TextDirection.rtl,
-                      style: TextStyle(
-                          fontFamily: kMushafFontu, fontSize: 22, color: Theme.of(context).colorScheme.primary),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+                              fontFamily: kMushafFontu,
+                              fontSize: 22,
+                              color: Theme.of(context).colorScheme.primary),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ]),
     );
   }
 }

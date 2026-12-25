@@ -5,6 +5,7 @@ import 'package:just_audio/just_audio.dart';
 import '../bulmaca/sureler.dart';
 import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
+import '../ortak/bilesenler.dart';
 import 'turkce_meal_secimi.dart';
 
 /// Eski kodun kullandığı bir surenin ilk küresel ayet numarası.
@@ -99,7 +100,6 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
     isExpanded: true,
     decoration: InputDecoration(
       labelText: tekAyet ? 'Ayetin suresi' : 'Sûre seçin',
-      prefixIcon: const Icon(Icons.auto_stories_rounded, size: 19),
     ),
     items: [for (var i = 0; i < sureler.length; i++)
       DropdownMenuItem(value: i + 1,
@@ -118,8 +118,7 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
           key: const ValueKey('cuz-sec'),
           value: _cuz,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Cüz seçin',
-            prefixIcon: Icon(Icons.layers_rounded, size: 19)),
+          decoration: const InputDecoration(labelText: 'Cüz seçin'),
           items: [for (var i = 1; i <= 30; i++)
             DropdownMenuItem(value: i, child: Text('$i. Cüz  •  ${HafizlikSira.cuzBaslangici(i)}. sayfadan'))],
           onChanged: (v) { if (v != null) _secimiDegistir(() => _cuz = v); },
@@ -129,8 +128,7 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
           key: const ValueKey('sayfa-sec'),
           value: _sayfa,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Mushaf sayfası (1–604)',
-            prefixIcon: Icon(Icons.menu_book_rounded, size: 19)),
+          decoration: const InputDecoration(labelText: 'Mushaf sayfası (1–604)'),
           items: [for (var i = 1; i <= HafizlikSira.toplamSayfa; i++)
             DropdownMenuItem(value: i, child: Text('$i. Sayfa · ${HafizlikSira.cuzOf(i)}. Cüz'))],
           onChanged: (v) { if (v != null) _secimiDegistir(() => _sayfa = v); },
@@ -143,8 +141,7 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
             key: ValueKey('ayet-$_sure'),
             value: _ayet,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Dinlenecek ayet',
-              prefixIcon: Icon(Icons.format_list_numbered_rounded, size: 19)),
+            decoration: const InputDecoration(labelText: 'Dinlenecek ayet'),
             items: [for (var i = 1; i <= sureler[_sure - 1].ayetSayisi; i++)
               DropdownMenuItem(value: i, child: Text('$i. Ayet'))],
             onChanged: (v) { if (v != null) _secimiDegistir(() => _ayet = v); },
@@ -158,44 +155,22 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Türkçe Sesli Meal')),
-      body: ListView(padding: const EdgeInsets.fromLTRB(16, 12, 16, 26), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [cs.primary, const Color(0xFF159078)]),
-            borderRadius: BorderRadius.circular(20)),
-          child: const Row(children: [
-            Icon(Icons.headphones_rounded, size: 28, color: Color(0xFFFFD89B)),
-            SizedBox(width: 14),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Meal dinleme', style: TextStyle(color: Colors.white,
-                fontWeight: FontWeight.w800, fontSize: 20)),
-              SizedBox(height: 3),
-              Text('Sûre · Cüz · Sayfa · Ayet',
-                style: TextStyle(color: Color(0xFFEAF7F1), fontSize: 12)),
-            ])),
-          ]),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+        SegmentedButton<MealDinlemeTuru>(
+          segments: const [
+            ButtonSegment(value: MealDinlemeTuru.sure, label: Text('Sure')),
+            ButtonSegment(value: MealDinlemeTuru.cuz, label: Text('Cüz')),
+            ButtonSegment(value: MealDinlemeTuru.sayfa, label: Text('Sayfa')),
+            ButtonSegment(value: MealDinlemeTuru.ayet, label: Text('Ayet')),
+          ],
+          selected: {_tur},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => _secimiDegistir(() => _tur = s.first),
         ),
         const SizedBox(height: 16),
-        Text('Ne dinlemek istersiniz?', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
-        // Mobil ekranda dört seçenek ayrı satıra sığar; seçim saklanır.
-        SingleChildScrollView(scrollDirection: Axis.horizontal,
-          child: SegmentedButton<MealDinlemeTuru>(
-            segments: const [
-              ButtonSegment(value: MealDinlemeTuru.sure, label: Text('Sûre'), icon: Icon(Icons.library_books_outlined, size: 16)),
-              ButtonSegment(value: MealDinlemeTuru.cuz, label: Text('Cüz'), icon: Icon(Icons.layers_outlined, size: 16)),
-              ButtonSegment(value: MealDinlemeTuru.sayfa, label: Text('Sayfa'), icon: Icon(Icons.menu_book_outlined, size: 16)),
-              ButtonSegment(value: MealDinlemeTuru.ayet, label: Text('Ayet'), icon: Icon(Icons.format_list_numbered_rounded, size: 16)),
-            ],
-            selected: {_tur},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => _secimiDegistir(() => _tur = s.first),
-          )),
-        const SizedBox(height: 14),
-        Card(child: Padding(padding: const EdgeInsets.all(14), child: _secimKontrolleri())),
-        const SizedBox(height: 14),
-        Card(child: Padding(padding: const EdgeInsets.fromLTRB(16, 15, 16, 18),
+        _secimKontrolleri(),
+        const SizedBox(height: 16),
+        Card(child: Padding(padding: const EdgeInsets.all(20),
           child: Column(children: [
             StreamBuilder<int?>(stream: _oynatici.currentIndexStream,
               builder: (context, snap) {
@@ -205,14 +180,12 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
                 final sayac = _calmaListesi.isEmpty ? 'Seçiminizi yapıp Dinle’ye basın' :
                     '${index + 1} / ${_calmaListesi.length} ayet';
                 return Column(children: [
-                  Icon(Icons.graphic_eq_rounded, color: cs.primary, size: 30),
-                  const SizedBox(height: 6),
                   Text(aktif == null ? 'Dinlemeye hazır' :
                     '${sureler[aktif.sure - 1].trAd} · ${aktif.numara}. ayet',
-                    style: Theme.of(context).textTheme.titleMedium,
+                    style: Theme.of(context).textTheme.titleLarge,
                     textAlign: TextAlign.center),
                   const SizedBox(height: 5),
-                  Text(sayac, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                  Text(sayac, style: TextStyle(color: cs.onSurfaceVariant)),
                 ]);
               }),
             const SizedBox(height: 10),
@@ -247,10 +220,7 @@ class _TurkceSesliMealEkraniState extends State<TurkceSesliMealEkrani> {
           ]))),
         if (_hata != null) Padding(padding: const EdgeInsets.only(top: 12),
           child: Text(_hata!, style: TextStyle(color: cs.error, fontSize: 13))),
-        const SizedBox(height: 16),
-        Text('Türkçe sesli meal için internet gerekir. Ses kaynağı: '
-          'Al Quran Cloud / Turkish Vakfi Audio. Uygulama ses kayıtlarını yeniden dağıtmaz.',
-          style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant, height: 1.45)),
+        const DipNot('İnternet bağlantısı gerekir. Ses kaynağı: Al Quran Cloud / Turkish Vakfi Audio.'),
       ]),
     );
   }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../bildirim/bildirim_servisi.dart';
 import '../konum/konum_servisi.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/ikonlar.dart';
 import '../ortak/tema.dart';
 import 'vakit_ayarlari.dart';
@@ -259,7 +260,9 @@ class _NamazEkraniState extends State<NamazEkrani>
 
   String _kalanYazi(Duration fark) {
     final toplam = fark.inMinutes < 0 ? 0 : fark.inMinutes;
-    return '${toplam ~/ 60} saat ${toplam % 60} dakika';
+    final saat = toplam ~/ 60, dakika = toplam % 60;
+    if (saat == 0) return '$dakika dakika';
+    return dakika == 0 ? '$saat saat' : '$saat saat $dakika dk';
   }
 
   IconData _vakitIkonu(String ad) {
@@ -278,10 +281,6 @@ class _NamazEkraniState extends State<NamazEkrani>
     return Scaffold(
       appBar: AppBar(title: const Text('Namaz Vakitleri'), actions: [
         IconButton(
-          tooltip: 'Vakit düzeltme ayarları',
-          icon: const Icon(Icons.tune_rounded), onPressed: _dakikaDuzelt,
-        ),
-        IconButton(
           tooltip: 'Konumu ve vakitleri yenile',
           icon: const Icon(AppIkonlari.konum), onPressed: _konumAl,
         ),
@@ -289,165 +288,145 @@ class _NamazEkraniState extends State<NamazEkrani>
       body: _yukleniyor
           ? const Center(child: CircularProgressIndicator())
           : _hata != null
-              ? Center(child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.location_off_outlined, size: 27),
-                    const SizedBox(height: 12),
-                    Text(_hata!, textAlign: TextAlign.center),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: _konumAl,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Tekrar dene'),
-                    ),
-                  ]),
-                ))
+              ? Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  BosDurum(
+                      ikon: Icons.location_off_outlined,
+                      baslik: 'Konum gerekiyor',
+                      aciklama: _hata),
+                  FilledButton(
+                      onPressed: _konumAl, child: const Text('Konumu kullan')),
+                ])
               : RefreshIndicator(onRefresh: _konumAl, child: _icerik()),
     );
   }
 
   Widget _icerik() {
-    final renk = Theme.of(context).colorScheme;
+    final cs = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
     final simdi = DateTime.now();
     final sonraki = _sonraki();
-    final kalan = sonraki == null ? null : sonraki.$2.difference(simdi);
+    final kalan = sonraki == null
+        ? null
+        : sonraki.$2.difference(simdi) + const Duration(seconds: 59);
     final duzeltilen = _duzeltmeler.values.any((d) => d != 0);
-    return ListView(padding: const EdgeInsets.fromLTRB(16, 16, 16, 32), children: [
-      Container(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFF0B3936), Color(0xFF16816E)],
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF075B50), Color(0xFF12806F)],
+            ),
+            borderRadius: BorderRadius.circular(kYaricap20),
           ),
-          borderRadius: BorderRadius.circular(26),
-          boxShadow: [BoxShadow(color: kYesil.withOpacity(.18),
-              blurRadius: 24, offset: const Offset(0, 9))],
-        ),
-        child: Stack(children: [
-          Positioned(top: -42, right: -44, child: Container(
-            width: 170, height: 170,
-            decoration: BoxDecoration(shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withOpacity(.11), width: 23)),
-          )),
-          Padding(padding: const EdgeInsets.all(22), child: Column(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(children: [
-                const Icon(Icons.location_on_outlined, size: 16, color: Color(0xFFE4D6A9)),
-                const SizedBox(width: 6),
-                Expanded(child: Text(_konum == null ? 'Konum bulunamadı' :
-                  '${_konum!.enlem.toStringAsFixed(2)}°, ${_konum!.boylam.toStringAsFixed(2)}°',
-                  style: const TextStyle(color: Color(0xFFE4D6A9), fontWeight: FontWeight.w600))),
-                const Icon(Icons.wifi_off_rounded, size: 16, color: Colors.white70),
-                const SizedBox(width: 4),
-                const Text('Çevrimdışı hesap',
-                    style: TextStyle(color: Colors.white70, fontSize: 11)),
-              ]),
-              const SizedBox(height: 22),
-              const Text('SIRADAKİ VAKİT', style: TextStyle(
-                fontSize: 11, letterSpacing: 1.8, color: Colors.white70, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(sonraki?.$1 ?? '—', style: const TextStyle(
-                color: Colors.white, fontSize: 35, fontWeight: FontWeight.w800)),
+              Text(sonraki == null ? '' : '${sonraki.$1} vaktine kalan',
+                  style: const TextStyle(color: kAltinAcik, fontSize: 15)),
               const SizedBox(height: 4),
-              Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-                Text(sonraki == null ? '--:--' : _saat(sonraki.$2),
-                  style: const TextStyle(fontSize: 33, color: Color(0xFFF1E6C4),
-                    fontWeight: FontWeight.w700)),
-                const SizedBox(width: 12),
-                Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 6),
-                  child: Text(kalan == null ? '' : '${_kalanYazi(kalan)} kaldı',
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    textAlign: TextAlign.end))),
-              ]),
+              Text(kalan == null ? '—' : _kalanYazi(kalan),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 4),
+              Text(sonraki == null ? '' : 'Saat ${_saat(sonraki.$2)}',
+                  style: const TextStyle(color: Colors.white, fontSize: 15)),
             ],
-          )),
-        ]),
-      ),
-      const SizedBox(height: 24),
-      Row(children: [
-        Expanded(child: Text('Bugünün vakitleri', style: Theme.of(context).textTheme.titleLarge)),
-        IconButton(tooltip: 'Vakitleri yenile', icon: const Icon(Icons.refresh_rounded),
-            onPressed: _konumAl),
-      ]),
-      const SizedBox(height: 4),
-      for (var i = 0; i < _vakitler.length; i++) ...[
-        Builder(builder: (context) {
-          final e = _vakitler.entries.elementAt(i);
-          final aktif = sonraki?.$1 == e.key && sonraki!.$2.day == simdi.day;
-          final gecmis = e.value.isBefore(simdi);
-          return Padding(padding: const EdgeInsets.only(bottom: 9), child: Card(
-            color: aktif ? renk.primaryContainer : null,
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: aktif ? renk.primary : renk.surfaceContainerHighest,
-                child: Icon(_vakitIkonu(e.key),
-                  color: aktif ? renk.onPrimary : renk.onSurfaceVariant),
-              ),
-              title: Text(e.key, style: TextStyle(fontWeight: aktif ? FontWeight.w800 : FontWeight.w600)),
-              subtitle: Text(aktif ? 'Sıradaki vakit' : (gecmis ? 'Geçti' : 'Bekleniyor'),
-                  style: TextStyle(fontSize: 12, color: renk.onSurfaceVariant)),
-              trailing: Text(_saat(e.value), style: TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w800,
-                color: aktif ? renk.primary : renk.onSurface)),
-            ),
-          ));
-        }),
-      ],
-      const SizedBox(height: 8),
-      Card(child: ListTile(
-        leading: const Icon(Icons.tune_rounded),
-        title: const Text('Vakit ayarları', style: TextStyle(fontWeight: FontWeight.w700)),
-        subtitle: Text(duzeltilen
-            ? 'Dakika düzeltmeleri etkin · düzenlemek için dokun'
-            : 'İhtiyaç halinde vakitleri dakika bazında ayarla'),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: _dakikaDuzelt,
-      )),
-      const SizedBox(height: 16),
-      Text('Hatırlatmalar', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 10),
-      Card(child: Column(children: [
-        SwitchListTile.adaptive(
-          secondary: const Icon(Icons.notifications_active_outlined),
-          title: const Text('Namaz vakti bildirimi'),
-          subtitle: const Text('Her vakit için hatırlatma'),
-          value: _namazBildirim,
-          onChanged: _namazBildirimDegistir,
-        ),
-        const Divider(height: 1),
-        SwitchListTile.adaptive(
-          secondary: const Icon(Icons.menu_book_outlined),
-          title: const Text('Günlük okuma hatırlatması'),
-          subtitle: Text('Her gün ${_hatirlatmaSaati.format(context)}'),
-          value: _hatirlatmaAcik,
-          onChanged: _hatirlatmaDegistir,
-        ),
-        if (_hatirlatmaAcik) ...[
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.schedule_rounded),
-            title: const Text('Hatırlatma saati'),
-            trailing: Text(_hatirlatmaSaati.format(context)),
-            onTap: _saatSec,
           ),
-        ],
-      ])),
-      const SizedBox(height: 16),
-      Card(child: ListTile(
-        leading: const Icon(Icons.widgets_outlined),
-        title: const Text('Ana ekran widget’ları'),
-        subtitle: const Text('Kompakt, orta ve geniş seçenekler. Telefonun ana ekranında '
-            'boş bir yere uzun basarak widget ekleyebilirsiniz.'),
-        isThreeLine: true,
-      )),
-      const SizedBox(height: 14),
-      Text('Vakitler konumunuza göre astronomik olarak hesaplanır; '
-        'resmî Diyanet takviminden farklı olabilir. Güncel resmî vakitlerle '
-        'karşılaştırmanız önerilir.',
-        textAlign: TextAlign.center,
-        style: TextStyle(color: renk.onSurfaceVariant, fontSize: 12, height: 1.5)),
-    ]);
+        ),
+        const SizedBox(height: 16),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (final e in _vakitler.entries)
+              Builder(builder: (context) {
+                final aktif =
+                    sonraki?.$1 == e.key && sonraki!.$2.day == simdi.day;
+                final gecti = e.value.isBefore(simdi);
+                final renk = aktif
+                    ? cs.onPrimaryContainer
+                    : gecti
+                        ? cs.onSurfaceVariant
+                        : cs.onSurface;
+                return Container(
+                  color: aktif ? cs.primaryContainer : null,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 20, vertical: 15),
+                  child: Row(children: [
+                    Icon(_vakitIkonu(e.key), color: renk, size: 22),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(e.key,
+                          style: TextStyle(
+                              fontSize: 17,
+                              color: renk,
+                              fontWeight:
+                                  aktif ? FontWeight.w800 : FontWeight.w500)),
+                    ),
+                    Text(_saat(e.value),
+                        style: TextStyle(
+                            fontSize: 19,
+                            color: renk,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            fontWeight:
+                                aktif ? FontWeight.w800 : FontWeight.w600)),
+                  ]),
+                );
+              }),
+          ]),
+        ),
+        const SizedBox(height: 24),
+        Text('Hatırlatmalar', style: t.titleMedium),
+        const SizedBox(height: 8),
+        ListeKarti(children: [
+          SwitchListTile(
+            title: const Text('Namaz vakitleri'),
+            subtitle: const Text('Her vakit girince bildirim gelir'),
+            value: _namazBildirim,
+            onChanged: _namazBildirimDegistir,
+          ),
+          SwitchListTile(
+            title: const Text('Günlük ezber'),
+            subtitle: const Text('Bugünkü sayfayı hatırlatır'),
+            value: _hatirlatmaAcik,
+            onChanged: _hatirlatmaDegistir,
+          ),
+          if (_hatirlatmaAcik)
+            ListTile(
+              title: const Text('Ezber hatırlatma saati'),
+              trailing: Text(_hatirlatmaSaati.format(context),
+                  style: t.titleMedium?.copyWith(color: cs.primary)),
+              onTap: _saatSec,
+            ),
+        ]),
+        const SizedBox(height: 24),
+        ListeKarti(children: [
+          ListTile(
+            leading: const SimgeRozeti(Icons.tune_rounded),
+            title: const Text('Vakitleri ayarla'),
+            subtitle: Text(duzeltilen
+                ? 'Dakika düzeltmesi uygulanıyor'
+                : 'Bulunduğunuz yerin takvimine göre düzeltin'),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: _dakikaDuzelt,
+          ),
+          const ListTile(
+            leading: SimgeRozeti(Icons.widgets_outlined),
+            title: Text('Ana ekran bileşeni'),
+            subtitle: Text('Telefonun ana ekranında boş yere uzun basıp '
+                'Mushaf Yoldaşım’ı seçin'),
+          ),
+        ]),
+        const DipNot('Vakitler konumunuza göre telefonda hesaplanır ve resmî '
+            'Diyanet takviminden birkaç dakika farklı olabilir. Karşılaştırıp '
+            'gerekirse düzeltin.'),
+      ],
+    );
   }
 }

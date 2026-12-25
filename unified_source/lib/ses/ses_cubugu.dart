@@ -232,8 +232,7 @@ class _SesCubuguState extends State<SesCubugu> {
     final renk = Theme.of(context).colorScheme;
     return Material(
       color: Theme.of(context).cardColor,
-      elevation: 6,
-      shadowColor: Colors.black26,
+      shape: Border(top: BorderSide(color: renk.outlineVariant)),
       child: SafeArea(
         top: false,
         child: Padding(
@@ -244,30 +243,22 @@ class _SesCubuguState extends State<SesCubugu> {
               if (_hata != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: kBosluk4),
-                  child: Text(_hata!, style: const TextStyle(color: Colors.red, fontSize: 12)),
+                  child: Text(_hata!, style: TextStyle(color: renk.error, fontSize: 13)),
                 ),
               if (widget.hocaDinletisi && _ayetler.isNotEmpty)
                 Row(children: [
                   Expanded(child: TextButton.icon(
-                    onPressed: _hocaPaneliniAc,
-                    icon: const Icon(Icons.repeat_rounded, size: 20),
-                    label: const Text('Hoca Dinletisi'),
+                    onPressed: _hazirlaniyor ? null : _tamSayfaCal,
+                    icon: const Icon(Icons.playlist_play_rounded),
+                    label: const Text('Tüm sayfa'),
                   )),
-                  if (_hocaSecimi != null)
-                    IconButton(
-                      tooltip: 'Hoca dinletisini durdur',
-                      onPressed: _hocaDurdur,
-                      icon: const Icon(Icons.stop_circle_outlined),
-                    ),
+                  Expanded(child: TextButton.icon(
+                    onPressed: _hocaSecimi != null ? _hocaDurdur : _hocaPaneliniAc,
+                    icon: Icon(_hocaSecimi != null
+                        ? Icons.stop_circle_outlined : Icons.repeat_rounded),
+                    label: Text(_hocaSecimi != null ? 'Tekrarı durdur' : 'Hoca Dinletisi'),
+                  )),
                 ]),
-              if (_ayetler.isNotEmpty) Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _hazirlaniyor ? null : _tamSayfaCal,
-                  icon: const Icon(Icons.playlist_play_rounded, size: 19),
-                  label: const Text('Sayfanın tamamını dinle'),
-                ),
-              ),
               StreamBuilder<PlayerState>(
                 stream: _oynatici.durum,
                 builder: (context, durumSnap) {
@@ -287,7 +278,7 @@ class _SesCubuguState extends State<SesCubugu> {
                               ? 'Tekrar tamamlandı' : hocaEtiketi) : _tekAyetModu != null
                           ? 'Yalnızca ${_tekAyetModu!.numara}. ayet'
                           : (sira == null || sira >= _ayetler.length)
-                              ? (_yuklendi ? 'Hazır' : 'Sayfayı sesli dinleyin')
+                              ? (_yuklendi ? 'Hazır' : 'Sayfayı dinle')
                               : 'Ayet ${_ayetler[sira].numara} çalıyor';
                       return Row(
                         children: [
@@ -319,16 +310,18 @@ class _SesCubuguState extends State<SesCubugu> {
                                 Text(_okuyucu.tamEtiket,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(fontSize: 12, color: renk.onSurface.withOpacity(0.6))),
+                                    style: TextStyle(fontSize: 12, color: renk.onSurfaceVariant)),
                               ],
                             ),
                           ),
                           PopupMenuButton<String>(
                             tooltip: 'Dinleme ayarları',
                             enabled: !_hazirlaniyor,
-                            icon: Icon(Icons.tune_rounded, color: _tekrarAcik ? kYesil : null),
+                            icon: Icon(Icons.tune_rounded, color: _tekrarAcik ? renk.primary : null),
                             onSelected: (secim) async {
-                              if (secim == 'tekrar' && _hocaSecimi == null) {
+                              if (secim == 'sayfa') {
+                                await _tamSayfaCal();
+                              } else if (secim == 'tekrar' && _hocaSecimi == null) {
                                 final yeni = !_tekrarAcik;
                                 await _oynatici.tekrarModu(yeni);
                                 if (mounted) setState(() => _tekrarAcik = yeni);
@@ -341,6 +334,8 @@ class _SesCubuguState extends State<SesCubugu> {
                               }
                             },
                             itemBuilder: (context) => [
+                              const PopupMenuItem(value: 'sayfa',
+                                child: Text('Sayfanın tamamını dinle')),
                               if (_hocaSecimi == null) PopupMenuItem(value: 'tekrar', child: Text(_tekrarAcik ? '✓ Tekrarı kapat' : 'Dinletiyi tekrarla')),
                               PopupMenuItem(value: 'hiz:0.75', child: Text(_hiz == 0.75 ? '✓ 0,75× yavaş' : '0,75× yavaş')),
                               PopupMenuItem(value: 'hiz:1.0', child: Text(_hiz == 1.0 ? '✓ 1,00× normal' : '1,00× normal')),
