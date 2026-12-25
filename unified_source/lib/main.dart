@@ -63,6 +63,13 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Abdou/quran-asr-small'], modelLisans);
     final motorLisans = await rootBundle.loadString('assets/asr/sherpa-onnx-APACHE.txt');
     yield LicenseEntryWithLineBreaks(['sherpa-onnx'], motorLisans);
+    yield const LicenseEntryWithLineBreaks(["Kur'an metni (Tanzil)"],
+        'Tanzil Quran Text\nCopyright (C) 2007-2026 Tanzil Project\n'
+        'License: Creative Commons Attribution 3.0\n\n'
+        "Kur'an metninin kaynağı Tanzil Projesi'dir; metin değiştirilmemiştir. "
+        'Güncellemeler: https://tanzil.net');
+    final yaziLisans = await rootBundle.loadString('assets/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(['Amiri'], yaziLisans);
   });
   try {
     await BildirimServisi.baslat();

@@ -195,7 +195,8 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             ),
           ]),
           const DipNot('Mushaf Yoldaşım $kSurum\n'
-              'Kayıtlarınız ve sesiniz yalnızca bu telefonda tutulur.'),
+              'Kayıtlarınız ve sesiniz yalnızca bu telefonda tutulur.'
+              '\nKur\'an metni: Tanzil Projesi (tanzil.net)'),
         ],
       ),
     );

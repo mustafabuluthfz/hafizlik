@@ -1,3 +1,11 @@
+# 2.11.0 - Yayına uygun ses modeli ve yeni widget'lar
+
+- Ders dinletme, ücretli satışa ve reklama izin veren MIT lisanslı modele geçti; ticari kullanımı yasaklayan model ve ses sözlüğü çıkarıldı.
+- Okuma nefes aralarından bölünerek canlı izleniyor. Kelime ve harfler kontrol edilir; hareke ve tecvid ölçülmez.
+- Ana ekran widget'ları yenilendi: sıradaki vakit, namaz vakitleri (yatay ve liste), bugünkü ders, kaldığım yer. Koyu temaya ve boyuta uyar, dokununca ilgili ekran açılır.
+- Ayarlar > Ana ekran widget'ları bölümünden tek dokunuşla eklenir.
+- Uygulama içine Kur'an metni (Tanzil) ve yazı tipi bildirimleri eklendi.
+
 # 2.10.0 - Bütün ekranlar yenilendi
 
 - Kur'an okuma: sure adı başlıkta, tam ekran, yazı boyutu ve tek satırlık dinleme çubuğu.

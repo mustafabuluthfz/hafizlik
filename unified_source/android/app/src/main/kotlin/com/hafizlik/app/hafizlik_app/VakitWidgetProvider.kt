@@ -212,6 +212,8 @@ class DersWidgetProvider : HafizlikWidget() {
         v.setViewVisibility(R.id.seri,
             if (veri.seri > 0 && genislik >= 230) View.VISIBLE else View.GONE)
         v.setViewVisibility(R.id.dugmeler, if (yukseklik >= 140) View.VISIBLE else View.GONE)
+        // Dar boyda tek düğme kalır; widget'ın kendisi de çalışma sayfasını açar.
+        v.setViewVisibility(R.id.calis, if (genislik >= 230) View.VISIBLE else View.GONE)
         v.removeAllViews(R.id.hafta)
         if (yukseklik >= 190) {
             val harfler = listOf("P", "S", "Ç", "P", "C", "C", "P")
