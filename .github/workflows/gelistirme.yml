@@ -79,18 +79,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Önizleme (geçici)
-        if: always()
-        working-directory: proje
-        run: |
-          pip install -q pillow
-          python3 -c "
-          import glob,io,os,base64
-          from PIL import Image
-          for f in sorted(glob.glob('build/ekranlar/ders_*.png')):
-              g=Image.open(f).convert('RGB');g=g.resize((330,330*g.height//g.width),Image.LANCZOS);b=io.BytesIO();g.save(b,'WEBP',quality=60);print('IMG',os.path.basename(f),base64.b64encode(b.getvalue()).decode())
-          "
-
       - name: Gerçek tilavet kaydıyla ses motoru testi
         working-directory: proje
         run: |
