@@ -50,23 +50,17 @@ try:
 except Exception as e: print('MEL denetlenemedi', repr(e)[:300])
 
 K = 'https://raw.githubusercontent.com/semarketir/quranjson/master/source/audio'
-son = {}
-for s, n in ((1, 7), (2, 30), (18, 26), (20, 40), (25, 25), (67, 30), (79, 46)):
-    for i in range(1, n + 1):
-        try: x = oku(urllib.request.urlopen(f'{K}/{s:03d}/{i:03d}.mp3', timeout=30).read())
-        except Exception: continue
-        if len(x) < SR * 29: son[f'{s}:{i}'] = duy(x)
-yaz('kari', son)
-
-from datasets import load_dataset, Audio
-try:
-    D = load_dataset('obadx/qdat_bench'); print('SET', D)
-    c = []
-    for b in D:
-        d = D[b]; ses = [k for k, f in d.features.items() if isinstance(f, Audio)]
-        for k in ses: d = d.cast_column(k, Audio(decode=False))
-        for r in d:
-            a = r[ses[0]]; x = oku(a['bytes'] or open(a['path'], 'rb').read())
-            c.append([b, {k: (v if isinstance(v, (int, float, str, bool, type(None))) else str(v)) for k, v in r.items() if k not in ses}, duy(x[:SR * 29])])
-    yaz('qdat', c)
-except Exception as e: print('HATA', repr(e)[:600])
+SES = {}
+def ses(k):
+    if k not in SES:
+        s, a = map(int, k.split(':')); SES[k] = oku(urllib.request.urlopen(f'{K}/{s:03d}/{a:03d}.mp3', timeout=30).read())
+    return SES[k]
+c = []
+R = int(.012 * SR); g = np.linspace(0, 1, R, dtype=np.float32)
+def kat(x, y): return np.concatenate([x[:-R], x[-R:] * (1 - g) + y[:R] * g, y[R:]])
+for A, B in json.load(open('olcum/ekle.json')):
+    x, y = ses(A[0]), ses(B[0]); a0, a1, b0, b1 = (int((v - .02) * SR) for v in (A[3], A[4], B[3], B[4]))
+    w = y[b0:b1]; w = w * (np.sqrt((x[a0:a1] ** 2).mean()) / (np.sqrt((w ** 2).mean()) + 1e-6))
+    z = kat(kat(x[:a0], w), x[a1:]); o = kat(kat(x[:a0], x[a0:a1]), x[a1:])
+    c.append([A, B, duy(z), duy(o)])
+yaz('ekli', c)
