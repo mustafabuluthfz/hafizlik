@@ -1,0 +1,19 @@
+name: Hareke modeli ölçümü (geçici)
+on:
+  push:
+    branches: ['gelistirme/ders-dinletme-v3']
+    paths: ['olcum/**', '.github/workflows/olcum.yml']
+permissions:
+  contents: read
+jobs:
+  olc:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          pip install -q onnxruntime numpy faster-whisper datasets
+          sudo apt-get update -qq; sudo apt-get install -y -qq ffmpeg >/dev/null
+          B=https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main
+          curl -sfL -o int8.onnx $B/onnx/model-int8.onnx; curl -sfL -o config.json $B/config.json
+          sha256sum int8.onnx config.json; stat -c %s int8.onnx
+          python3 olcum/dinle.py
