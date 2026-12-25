@@ -148,18 +148,39 @@ ThemeData _tema(Brightness parlaklik) {
       fillColor: kart,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: kAltin.withOpacity(0.18)),
+        borderSide: BorderSide(color: semalar.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(18),
-        borderSide: BorderSide(color: kAltin.withOpacity(0.18)),
+        borderSide: BorderSide(color: semalar.outlineVariant),
       ),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        side: WidgetStatePropertyAll(BorderSide(color: semalar.outlineVariant)),
+        shape: WidgetStatePropertyAll(RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(kYaricap12))),
+        minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
+        padding: const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 6)),
+        backgroundColor: WidgetStateProperty.resolveWith((d) =>
+            d.contains(WidgetState.selected) ? semalar.primaryContainer : kart),
+        foregroundColor: WidgetStateProperty.resolveWith((d) =>
+            d.contains(WidgetState.selected)
+                ? semalar.onPrimaryContainer
+                : semalar.onSurface),
+      ),
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: semalar.primary,
+      linearTrackColor: semalar.primaryContainer,
     ),
     chipTheme: ChipThemeData(
       backgroundColor: koyu ? const Color(0xFF1B3832) : const Color(0xFFEDF3F0),
       selectedColor: semalar.primaryContainer,
-      side: BorderSide(color: kAltin.withOpacity(0.3)),
-      labelStyle: TextStyle(color: semalar.onSurface, fontWeight: FontWeight.w600),
+      side: BorderSide(color: semalar.outlineVariant),
+      labelStyle: yazi.labelLarge?.copyWith(
+          color: semalar.onSurface, fontWeight: FontWeight.w600),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kYaricap20)),
     ),
     snackBarTheme: SnackBarThemeData(

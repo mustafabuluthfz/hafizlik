@@ -19,7 +19,7 @@ const List<TecvidIlke> tecvidIlkeleri = [
       'ي ن م و harflerinden önce nûn birleşir ve ğunneyle okunur.', 'مِنْ وَلِيٍّ'),
   TecvidIlke('İdğâm bilâ ğunne',
       'يُدْغَمُ بِلَا غُنَّةٍ فِي اللَّامِ وَالرَّاءِ',
-      'ل ve r harflerinden önce nûn ğunnesiz birleşir.', 'مِنْ رَبِّكَ'),
+      'ل ve ر harflerinden önce nûn ğunnesiz birleşir.', 'مِنْ رَبِّكَ'),
   TecvidIlke('İklâb',
       'تُقْلَبُ النُّونُ السَّاكِنَةُ مِيمًا عِنْدَ الْبَاءِ مَعَ الْغُنَّةِ',
       'Bâ’dan önce nûn, ğunneli bir mîm sesine çevrilir.', 'مِنْ بَعْدِ'),

@@ -698,7 +698,7 @@ class _BugunKarti extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: onOkut,
               icon: const Icon(Icons.menu_book_rounded),
-              label: const Text('Çalış'),
+              label: const DugmeYazisi('Çalış'),
             ),
           ),
           const SizedBox(width: 12),
@@ -706,7 +706,7 @@ class _BugunKarti extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onDinlet,
               icon: const Icon(Icons.mic_rounded),
-              label: const Text('Ders dinlet'),
+              label: const DugmeYazisi('Ders dinlet'),
             ),
           ),
         ]),

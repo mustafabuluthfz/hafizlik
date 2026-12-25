@@ -84,7 +84,7 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
             builder: (context, mod, _) => SegmentedButton<ThemeMode>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: ThemeMode.system, label: Text('Telefon gibi')),
+                ButtonSegment(value: ThemeMode.system, label: Text('Sistem')),
                 ButtonSegment(value: ThemeMode.light, label: Text('Açık')),
                 ButtonSegment(value: ThemeMode.dark, label: Text('Koyu')),
               ],

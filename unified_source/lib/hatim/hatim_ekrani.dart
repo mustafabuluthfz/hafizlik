@@ -184,7 +184,7 @@ class _HatimEkraniState extends State<HatimEkrani> {
                         icon: Icon(_tamamlananGunler.contains(bugun)
                             ? Icons.check_circle_rounded
                             : Icons.radio_button_unchecked_rounded),
-                        label: Text(_tamamlananGunler.contains(bugun)
+                        label: DugmeYazisi(_tamamlananGunler.contains(bugun)
                             ? 'Okundu'
                             : 'Okudum'),
                       ),
@@ -193,7 +193,7 @@ class _HatimEkraniState extends State<HatimEkrani> {
                     Expanded(
                       child: FilledButton(
                           onPressed: () => _okumayaGit(bugun),
-                          child: const Text('Okumaya git')),
+                          child: const DugmeYazisi('Okumaya git')),
                     ),
                   ]),
                 ] else ...[

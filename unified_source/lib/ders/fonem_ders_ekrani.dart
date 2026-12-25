@@ -8,6 +8,7 @@ import '../bulmaca/sureler.dart';
 import '../hafizlik/bugunku_sayfa.dart';
 import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/ekran_acik.dart';
 import '../ortak/ilerleme_depo.dart';
 import '../ortak/mushaf.dart';
@@ -422,7 +423,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                   style: OutlinedButton.styleFrom(
                       minimumSize: const Size.fromHeight(56)),
                   icon: const Icon(Icons.lightbulb_outline_rounded),
-                  label: const Text('İpucu'),
+                  label: const DugmeYazisi('İpucu'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -437,7 +438,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                   foregroundColor: cs.onError,
                 ),
                 icon: const Icon(Icons.stop_rounded),
-                label: const Text('Dersi bitir'),
+                label: const DugmeYazisi('Dersi bitir'),
               ),
             ),
           ]),
@@ -447,7 +448,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                 onPressed: () => setState(_hazirDuruma),
                 style: OutlinedButton.styleFrom(
                     minimumSize: const Size.fromHeight(56)),
-                child: const Text('Ders seçimi'),
+                child: const DugmeYazisi('Ders seçimi'),
               ),
             ),
             const SizedBox(width: 12),
@@ -457,7 +458,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                 style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(56)),
                 icon: const Icon(Icons.mic_rounded),
-                label: const Text('Tekrar oku'),
+                label: const DugmeYazisi('Tekrar oku'),
               ),
             ),
           ]),

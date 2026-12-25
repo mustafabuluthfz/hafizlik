@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../ortak/ilerleme_depo.dart';
 import '../ses/ses_cubugu.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/mushaf.dart';
 import '../ders/fonem_ders_ekrani.dart';
 import '../bulmaca/sureler.dart';
@@ -132,7 +133,7 @@ class _HafizlikSayfaEkraniState extends State<HafizlikSayfaEkrani> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: _okunduDegistir,
-                          child: Text(_okundu ? 'Okundu · $_seri gün' : 'Okudum'),
+                          child: DugmeYazisi(_okundu ? 'Okundu · $_seri gün' : 'Okudum'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -146,7 +147,7 @@ class _HafizlikSayfaEkraniState extends State<HafizlikSayfaEkrani> {
                             if (mounted) _yukle();
                           },
                           icon: const Icon(Icons.mic_rounded),
-                          label: const Text('Ders dinlet'),
+                          label: const DugmeYazisi('Ders dinlet'),
                         ),
                       ),
                     ]),

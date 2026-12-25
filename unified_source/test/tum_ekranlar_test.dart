@@ -108,8 +108,18 @@ void main() {
         const MethodChannel('plugins.flutter.io/path_provider'),
         (_) async => gecici);
     m.setMockMethodCallHandler(
-        const MethodChannel('com.ryanheise.just_audio.methods'),
-        (_) async => <String, dynamic>{});
+        const MethodChannel('com.ryanheise.just_audio.methods'), (c) async {
+      // Her oynatıcı kendi kanalını açar.
+      final id = (c.arguments as Map?)?['id'];
+      if (id != null) {
+        m.setMockMethodCallHandler(
+            MethodChannel('com.ryanheise.just_audio.methods.$id'),
+            (_) async => <String, dynamic>{});
+      }
+      return <String, dynamic>{};
+    });
+    m.setMockMethodCallHandler(
+        const MethodChannel('com.llfbandit.record/messages'), (_) async => null);
     m.setMockMethodCallHandler(
         const MethodChannel('dexterous.com/flutter/local_notifications'),
         (_) async => null);
@@ -187,6 +197,9 @@ void main() {
   for (final e in _ekranlar.entries) {
     testWidgets('${e.key}: açık, koyu, küçük ekran', (t) async {
       await ac(t, e.value());
+      if (const {'kelime_kontrolu', 'ses_kutuphanesi'}.contains(e.key)) {
+        await bekle(t, 40);
+      }
       await cek(t, e.key);
       final kaydir = find.byType(Scrollable).hitTestable();
       if (const {'ilerleme', 'ayarlar', 'program', 'tecvid', 'namaz', 'raporlar'}

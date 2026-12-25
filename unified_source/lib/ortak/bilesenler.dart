@@ -119,6 +119,16 @@ class BilgiRozeti extends StatelessWidget {
   }
 }
 
+/// Yan yana dar düğmelerde yazı bölünmez, gerekirse küçülür.
+class DugmeYazisi extends StatelessWidget {
+  final String metin;
+  const DugmeYazisi(this.metin, {super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, child: Text(metin, maxLines: 1));
+}
+
 /// Satırları tek kartta, ince çizgilerle ayrılmış gösterir.
 class ListeKarti extends StatelessWidget {
   final List<Widget> children;
@@ -281,7 +291,7 @@ class AyetKutusu extends StatelessWidget {
               : Colors.black87;
           return Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 16),
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
             decoration: BoxDecoration(
               color: kagit,
               borderRadius: BorderRadius.circular(19),

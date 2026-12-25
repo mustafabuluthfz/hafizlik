@@ -1,3 +1,12 @@
+# 2.10.0 - Bütün ekranlar yenilendi
+
+- Kur'an okuma: sure adı başlıkta, tam ekran, yazı boyutu ve tek satırlık dinleme çubuğu.
+- Bütün sınavlar (hıfz, tecvid, bulmaca, ayet numarası) aynı düzende; cevaplar ve sonuç anlaşılır.
+- Namaz vakitleri, kıble, zikirmatik, hatim, ilerleme, ezber programı, raporlar, sureler, dualar, esmaül hüsna, tecvid, notlar, ses kütüphanesi, meal ve ayarlar yeniden düzenlendi.
+- Kısa sureler durdurulabiliyor; silinen not ve sıfırlanan zikir geri alınabiliyor.
+- Aynı sayfaya eklenen ikinci not eskisini silmiyor; çalışma süresi arka planda da doğru sayıyor.
+- Okurken ekran kapanmıyor.
+
 # 2.9.0 - Ders Dinlet yenilendi
 
 - Okuma takibi baştan yazıldı: eûzü-besmele, takılıp geri dönme ve ayet tekrarı artık dersi bozmuyor.

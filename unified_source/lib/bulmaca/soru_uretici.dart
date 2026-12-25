@@ -205,7 +205,7 @@ class SoruUretici {
   static String _sureAdi(int no) => sureler[no - 1].trAd;
 
   static String _konum(Ayet a) =>
-      'Sure ${a.sure} (${_sureAdi(a.sure)}), Ayet ${a.numara}, '
+      '${sureler[a.sure - 1].trAd} suresi, ${a.numara}. ayet · '
       'Sayfa ${a.sayfa}, ${HafizlikSira.cuzOf(a.sayfa)}. cüz';
 
   /// Açık listeden, doğru cevaba yakın ya da rastgele bir değer seçer.
@@ -402,8 +402,7 @@ class SoruUretici {
         return _ilk(_sirali[rnd.nextInt(_sirali.length)].metin, 5);
       },
       secenekRtl: true,
-      aciklama:
-          'Doğrusu: Sure ${hedef.sure}, Ayet ${hedef.numara}. ${_konum(hedef)}',
+      aciklama: 'Doğrusu: ${_konum(hedef)}',
       rnd: rnd,
     );
   }

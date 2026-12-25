@@ -128,9 +128,9 @@ class _DersEkraniState extends State<DersEkrani> {
       try {
         await _tanima.hazirla();
         _sesHazir = true;
-      } catch (e) {
-        _hata = 'Yerel Kur’an ses modeli açılamadı: $e. '
-            'Telefonun Android sürümünü ve kullanılabilir belleğini kontrol edin.';
+      } catch (_) {
+        _hata = 'Ses modeli açılamadı. Uygulamayı kapatıp yeniden açın; '
+            'sürerse telefonda boş yer olduğundan emin olun.';
       }
     }
     if (!mounted) return;
@@ -240,7 +240,7 @@ class _DersEkraniState extends State<DersEkrani> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_sayfa == null ? 'Kelime kontrolü' : 'Kelime kontrolü · $_sayfa. sayfa'),
+        title: const Text('Kelime kontrolü'),
       ),
       body: _govde(),
     );
@@ -258,7 +258,6 @@ class _DersEkraniState extends State<DersEkrani> {
         [for (final k in _kelimeler) KelimeDurumu(k, KelimeDurumuTipi.bekliyor)];
     int say(KelimeDurumuTipi t) => durumlar.where((d) => d.durum == t).length;
     final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     final bitti = !_dinliyor && !_analizSuruyor;
     final metinVar = _kesin.trim().isNotEmpty;
 
@@ -393,9 +392,7 @@ class _DersEkraniState extends State<DersEkrani> {
                 foregroundColor: _dinliyor ? cs.onError : null,
               ),
               icon: Icon(_dinliyor ? Icons.stop_rounded : Icons.mic_rounded),
-              label: Text(_dinliyor ? 'Dersi bitir' : 'Okumaya başla',
-                  style: t.labelLarge?.copyWith(
-                      color: _dinliyor ? cs.onError : cs.onPrimary)),
+              label: Text(_dinliyor ? 'Dersi bitir' : 'Okumaya başla'),
             ),
           ),
         ]),

@@ -25,7 +25,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       await tester.pumpWidget(const MaterialApp(home: TecvidEkrani()));
       await tester.pumpAndSettle();
-      expect(find.text('Tecvid Akademisi'), findsOneWidget);
+      expect(find.text('Tecvid Öğren'), findsOneWidget);
       expect(find.text('Nûn ve tenvin'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'İklâb');

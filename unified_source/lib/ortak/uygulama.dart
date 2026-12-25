@@ -5,7 +5,7 @@ const String kMagazaAdresi =
     'https://play.google.com/store/apps/details?id=$kPaketAdi';
 
 /// pubspec.yaml ile aynı olmalıdır; surum_test bunu denetler.
-const String kSurum = '2.9.0';
+const String kSurum = '2.10.0';
 
 /// Aramada büyük/küçük harf, Türkçe harf ve şapka farkını yok sayar:
 /// "ilerleme" yazınca "İlerlemem", "sura" yazınca "Şûrâ" bulunur.

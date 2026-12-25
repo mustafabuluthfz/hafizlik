@@ -306,7 +306,8 @@ class _SesCubuguState extends State<SesCubugu> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(etiket, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                Text(etiket, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontWeight: FontWeight.w600)),
                                 Text(_okuyucu.tamEtiket,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,

@@ -201,6 +201,7 @@ class _ZikirmatikEkraniState extends State<ZikirmatikEkrani> {
                         tur > 0
                             ? '$tur kez tamamlandı · toplam $_sayi'
                             : 'Ekranın herhangi bir yerine dokunun',
+                        textAlign: TextAlign.center,
                         style: t.bodyLarge
                             ?.copyWith(color: cs.onSurfaceVariant),
                       ),

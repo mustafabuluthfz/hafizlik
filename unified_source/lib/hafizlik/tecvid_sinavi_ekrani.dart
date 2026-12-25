@@ -74,7 +74,11 @@ class _TecvidSinaviEkraniState extends State<TecvidSinaviEkrani> {
         govde: Column(children: [
           AyetKutusu(soru.ornek, boyut: 32),
           const SizedBox(height: 12),
-          Text(soru.tanim, style: Theme.of(context).textTheme.bodyLarge),
+          SizedBox(
+            width: double.infinity,
+            child: Text(soru.tanim,
+                style: Theme.of(context).textTheme.bodyLarge),
+          ),
         ]),
         secenekler: [
           for (var i = 0; i < _secenekler.length; i++)
