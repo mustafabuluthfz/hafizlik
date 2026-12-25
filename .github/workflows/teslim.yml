@@ -13,7 +13,7 @@ jobs:
     steps:
       - run: |
           set -euo pipefail
-          gh run download 51768773499 -R "$GITHUB_REPOSITORY" -n mushaf-yoldasim-TEST
-          mv app-release.apk Mushaf-Yoldasim-Test-2.10.0.apk
+          gh run download 51781930231 -R "$GITHUB_REPOSITORY" -n mushaf-yoldasim-TEST
+          mv app-release.apk Mushaf-Yoldasim-Test-2.12.0.apk
           sha256sum *.apk
-          gh release create test-2.10.0 *.apk -R "$GITHUB_REPOSITORY" --draft --title "Test 2.10.0 (taslak)" --notes "Geçici teslim taslağı"
+          gh release create test-2.12.0 *.apk -R "$GITHUB_REPOSITORY" --draft --title "Test 2.12.0 (taslak)" --notes "Geçici teslim taslağı"
