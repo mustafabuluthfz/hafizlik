@@ -1,7 +1,7 @@
 name: hafizlik_app
 description: Mushaf Yoldaşım
 publish_to: "none"
-version: 2.11.0+32
+version: 2.12.0+33
 
 environment:
   sdk: ">=3.0.0 <4.0.0"
@@ -22,6 +22,7 @@ dependencies:
   http: ^1.2.0
   record: ^6.2.1
   sherpa_onnx: 1.13.8
+  ffi: ^2.1.0
   archive: ^4.0.0
 
 dev_dependencies:
@@ -40,6 +41,7 @@ flutter:
     - assets/asr/model.int8.onnx
     - assets/asr/tokens.txt
     - assets/asr/LICENSE.txt
+    - assets/hareke/
     - assets/asr/sherpa-onnx-APACHE.txt
     - assets/asr/MODEL_SOURCE.txt
     - assets/fonts/OFL.txt

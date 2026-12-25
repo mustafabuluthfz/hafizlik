@@ -16,6 +16,12 @@ Bu belge hukuki görüş değildir; uygulamayı kamuya açık mağazada yayınla
   ondan türeyen ses sözlüğü 2.11.0 sürümünde tamamen çıkarılmıştır.
 - Modelin eğitiminde kullanılan `tarteel-ai/tlog` verisi CC-BY-4.0'dır.
 
+## Hareke ve tecvid dinleme
+- Model: **Hisnlabs/tajweed-v2** (`onnx/model-int8.onnx`, değiştirilmeden).
+  Kaynak: https://huggingface.co/Hisnlabs/tajweed-v2 · Lisans: Apache-2.0.
+- Kelimelerin okunuş tablosu `quran-transcript` 0.11.0 ile üretildi (MIT).
+- Lisans metinleri: `assets/hareke/`.
+
 ## Türkçe sesli meal ve Türk hafızlar bağlantısı (V11)
 - Türkçe meal seslendirmesi uygulamaya kopyalanmamıştır. İnternet üzerinden
   Al Quran Cloud / Turkish Vakfi Audio akışı kullanılır.

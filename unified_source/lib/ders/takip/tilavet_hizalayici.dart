@@ -3,15 +3,18 @@ import 'dart:typed_data';
 import 'ders_metni.dart';
 
 /// Bir kelimenin ders sonucundaki durumu.
-enum KelimeSonucu { bekliyor, dogru, supheli, harf, atlandi }
+enum KelimeSonucu { bekliyor, dogru, tecvid, supheli, hareke, harf, atlandi }
 
-/// Bir kelimede algılanan tek bir harf farkı.
+/// Bir kelimede algılanan tek bir fark.
 class SesFarki {
   final String beklenen;
   final String algilanan;
   final String aciklama;
 
-  const SesFarki(this.beklenen, this.algilanan, this.aciklama);
+  final KelimeSonucu tur;
+
+  const SesFarki(this.beklenen, this.algilanan, this.aciklama,
+      [this.tur = KelimeSonucu.harf]);
 }
 
 class KelimeDegerlendirmesi {
@@ -43,11 +46,14 @@ class TakipDurumu {
       kelimeler.last.durum != KelimeSonucu.bekliyor &&
       kelimeler.last.durum != KelimeSonucu.atlandi;
 
-  /// 0-100. Şüpheli kelime yarım puan alır.
+  /// 0-100. Şüpheli ve harekesi farklı kelime yarım puan alır; tecvid farkı
+  /// puanı az etkiler.
   int get puan => toplam == 0
       ? 0
       : (100 *
-              (say(KelimeSonucu.dogru) + say(KelimeSonucu.supheli) * .5) /
+              (say(KelimeSonucu.dogru) +
+                  say(KelimeSonucu.tecvid) * .8 +
+                  (say(KelimeSonucu.supheli) + say(KelimeSonucu.hareke)) * .5) /
               toplam)
           .round();
 
@@ -56,7 +62,26 @@ class TakipDurumu {
   bool get gecti =>
       toplam > 0 &&
       okunan >= toplam - _pay(.05) &&
-      say(KelimeSonucu.harf) <= _pay(.08);
+      say(KelimeSonucu.harf) + say(KelimeSonucu.hareke) <= _pay(.08);
+
+  /// Hareke ve tecvid dinlemesinin sonucunu kelimelere işler. Harfi yanlış
+  /// veya okunmamış kelimenin harekesine bakılmaz.
+  TakipDurumu harekeyle(Map<int, List<SesFarki>> farklar) => TakipDurumu([
+        for (var i = 0; i < kelimeler.length; i++)
+          if (farklar[i] case final f?
+              when f.isNotEmpty &&
+                  (kelimeler[i].durum == KelimeSonucu.dogru ||
+                      kelimeler[i].durum == KelimeSonucu.supheli))
+            KelimeDegerlendirmesi(
+                f.any((x) => x.tur == KelimeSonucu.hareke)
+                    ? KelimeSonucu.hareke
+                    : kelimeler[i].durum == KelimeSonucu.supheli
+                        ? KelimeSonucu.supheli
+                        : KelimeSonucu.tecvid,
+                [...f, ...kelimeler[i].farklar])
+          else
+            kelimeler[i],
+      ], konum);
 
   int _pay(double oran) {
     final n = (toplam * oran).floor();
@@ -95,7 +120,7 @@ class TilavetHizalayici {
 
   final List<String> _birim = [];
 
-  /// Birimin kelime sırası; eûzü/besmele için -1.
+  /// Birimin kelime sırası; eûzü için -1, besmele için -2.
   final List<int> _kelime = [];
   final List<int> _kelimeBasi = [];
   late final Int32List _bedavaBas;
@@ -118,13 +143,13 @@ class TilavetHizalayici {
       }
     }
 
-    void istegeBagli(String s) {
+    void istegeBagli(String s, int tur) {
       final bas = _birim.length;
-      harfler(s, -1);
+      harfler(s, tur);
       bedava[_birim.length] = bas;
     }
 
-    istegeBagli(_istiaze);
+    istegeBagli(_istiaze, -1);
     var oncekiAyet = -1;
     for (var i = 0; i < metin.kelimeler.length; i++) {
       final k = metin.kelimeler[i];
@@ -134,7 +159,7 @@ class TilavetHizalayici {
         // Tevbe besmelesizdir; Fatiha'nın besmelesi zaten ilk ayettir.
         if (!fatihaBasi &&
             (k.ayet == 0 || (a.numara == 1 && a.sure != 9))) {
-          istegeBagli(_besmele);
+          istegeBagli(_besmele, -2);
         }
         oncekiAyet = k.ayet;
       }
@@ -261,6 +286,36 @@ class TilavetHizalayici {
       }
     }
     return yol.reversed.toList(growable: false);
+  }
+
+  /// Duyulan [ilk]..[son] harflerinde okunan kelimeler, okunuş sırasıyla.
+  /// Tekrar edilen kelime yeniden yazılır; yarım kalan kelime alınmaz.
+  List<int> okunanKelimeler(int ilk, int son) {
+    final sonuc = <int>[];
+    var kelime = -9, birim = -1, uyan = 0;
+    void kapat() {
+      if (kelime == -9) return;
+      final uzunluk = switch (kelime) {
+        -1 => _istiaze.length,
+        -2 => _besmele.length,
+        _ => metin.kelimeler[kelime].harfler.length,
+      };
+      if (uyan * 2 >= uzunluk) sonuc.add(kelime);
+      kelime = -9;
+    }
+
+    for (final (tur, i, j) in _yol()) {
+      if (tur != _eslesme || j < ilk || j >= son) continue;
+      if (_kelime[i] != kelime || i <= birim) {
+        kapat();
+        kelime = _kelime[i];
+        uyan = 0;
+      }
+      birim = i;
+      if (_birim[i] == _okunan[j]) uyan++;
+    }
+    kapat();
+    return sonuc;
   }
 
   /// Güncel değerlendirme. [canli] iken henüz söylenmekte olan son kelimeye

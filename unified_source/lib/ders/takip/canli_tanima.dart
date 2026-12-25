@@ -5,15 +5,29 @@ import 'dart:typed_data';
 /// Kelime arası boşluk da ayrı bir birim olarak gelir.
 typedef SesCozucu = List<(double, String)> Function(Float32List ses);
 
+/// Kesinleşmiş bir okuma bölümü ve [CanliTanima.harfler] içindeki yeri.
+class SesParcasi {
+  final Float32List ses;
+  final int ilk, son;
+
+  /// Bölümün nefesle başlayıp başlamadığı, durularak bitip bitmediği.
+  final bool nefesleBasladi, nefesleBitti;
+  const SesParcasi(
+      this.ses, this.ilk, this.son, this.nefesleBasladi, this.nefesleBitti);
+}
+
 /// Tamamlanmış cümle bekleyen modeli canlı takipte kullanır.
 ///
 /// Ses nefes aralarından bölünür. Biten bölüm bir kez çözülüp kesinleşir;
 /// süren bölüm ise her yeni sesle baştan çözülür, böylece son kelimeler
 /// okundukça düzelir. Hiç durulmazsa bölüm bir kelime arasından ayrılır.
 class CanliTanima {
-  CanliTanima(this.coz);
+  CanliTanima(this.coz, {this.parcaBitti});
 
   final SesCozucu coz;
+
+  /// Kesinleşen her bölümün sesi. Hareke dinlemesi bunu kullanır.
+  final void Function(SesParcasi)? parcaBitti;
 
   static const _hiz = 16000;
   static const _kare = 320; // 20 ms
@@ -33,6 +47,7 @@ class CanliTanima {
   int _bas = 0;
   double _kesinSn = 0;
   int _bekle = _adim;
+  bool _nefesleBasladi = true;
 
   final List<String> _kesin = [];
   List<(double, String)> _gecici = const [];
@@ -80,10 +95,7 @@ class CanliTanima {
       _bol(_islenen, sonAdim: _islenen == son);
     }
     if (bitti) {
-      for (final (_, h) in _gecici) {
-        if (!_bosluk(h)) _kesin.add(h);
-      }
-      _gecici = const [];
+      _kesinlestir(_gecici, son, true);
       _kesinSn = son * _kareSn;
       _bas = son;
     }
@@ -126,7 +138,7 @@ class CanliTanima {
         }
       }
       if (ara >= 0) {
-        _kesinlestir(_oku(_bas, ara - _nefes + 13));
+        _kesinlestir(_oku(_bas, ara - _nefes + 13), ara - _nefes + 13, true);
         _bas = ara - 3;
         _kesinSn = _bas * _kareSn;
         continue;
@@ -148,7 +160,7 @@ class CanliTanima {
         _kesinlestir([
           for (final x in h)
             if (x.$1 <= son_) x,
-        ]);
+        ], (son_ / _kareSn).round(), false);
         _kesinSn = son_;
         _bas = math.max(_bas + 50, (yeniBas / _kareSn).floor());
         continue;
@@ -175,10 +187,20 @@ class CanliTanima {
     ];
   }
 
-  void _kesinlestir(List<(double, String)> h) {
+  void _kesinlestir(List<(double, String)> h, int sonKare, bool nefesleBitti) {
+    final ilk = _kesin.length;
     for (final (_, c) in h) {
       if (!_bosluk(c)) _kesin.add(c);
     }
     _gecici = const [];
+    final parca = parcaBitti;
+    final basladi = _nefesleBasladi;
+    _nefesleBasladi = nefesleBitti;
+    if (parca == null || _kesin.length - ilk < 3) return;
+    final a = math.max(_bas, (_kesinSn / _kareSn).round()) * _kare - _tamponBasi;
+    final b = math.min(sonKare * _kare - _tamponBasi, _dolu);
+    if (b - a < 4000) return;
+    parca(SesParcasi(Float32List.fromList(Float32List.sublistView(_tampon, a, b)),
+        ilk, _kesin.length, basladi, nefesleBitti));
   }
 }

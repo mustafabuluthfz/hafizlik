@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hafizlik_app/ders/takip/ders_metni.dart';
+import 'package:hafizlik_app/ders/takip/hareke_yargici.dart';
 import 'package:hafizlik_app/ders/takip/tilavet_hizalayici.dart';
 import 'package:hafizlik_app/ders/takip/tilavet_motoru.dart';
 import 'package:hafizlik_app/hafizlik/quran_veri.dart';
@@ -11,6 +12,8 @@ import 'package:integration_test/integration_test.dart';
 
 /// Gerçek tilavet kaydını, uygulamanın kendi ses motorundan geçirir.
 /// SES: 16 kHz, tek kanal, 16 bit ham ses (besmele + Mülk 1-12).
+int d0(DersMetni m) => m.kelimeler.length;
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -40,6 +43,23 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 25));
         final son = await motor.bitir();
         final h = TilavetHizalayici(metin)..guncelle(son.harfler);
+        final okunuslar = (await OkunusTablosu.yukle()).metnin(metin)!;
+        final farklar = <int, List<SesFarki>>{};
+        for (final p in son.okunuslar) {
+          farklar.addAll(HarekeYargici.degerlendir(
+              kelimeler: h.okunanKelimeler(p.ilk, p.son),
+              okunuslar: okunuslar,
+              duyulan: p.okunus,
+              nefesleBasladi: p.nefesleBasladi,
+              nefesleBitti: p.nefesleBitti));
+        }
+        final uyari = farklar.values.where((f) => f.isNotEmpty).length;
+        // ignore: avoid_print
+        print('HAREKE $tur: ${son.okunuslar.length} bölüm, '
+            '${farklar.length} kelime dinlendi, $uyari uyarı '
+            '${farklar.values.expand((f) => f).map((f) => f.aciklama).toList()}');
+        expect(farklar.length, greaterThan(d0(metin) * .85));
+        expect(uyari, lessThanOrEqualTo(4));
         final d = h.degerlendir();
         // ignore: avoid_print
         print('TUR $tur: ${d.okunan}/${d.toplam} okundu, puan ${d.puan}, '

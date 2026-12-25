@@ -38,8 +38,10 @@ jobs:
           mkdir -p modeller proje
           indir() { test -f "modeller/$1" || curl --fail --location --retry 5 -o "modeller/$1" "$2"; }
           indir model.int8.onnx https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx
+          indir hareke-int8.onnx https://huggingface.co/Hisnlabs/tajweed-v2/resolve/main/onnx/model-int8.onnx
           cp -a unified_source/. proje/
           cp modeller/model.int8.onnx proje/assets/asr/
+          cp modeller/hareke-int8.onnx proje/assets/hareke/model-int8.onnx
           (cd proje && sha256sum -c MODELS.sha256)
 
       - uses: actions/setup-java@v4
@@ -76,6 +78,18 @@ jobs:
           path: proje/build/ekranlar/
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Önizleme (geçici)
+        if: always()
+        working-directory: proje
+        run: |
+          pip install -q pillow
+          python3 -c "
+          import glob,io,os,base64
+          from PIL import Image
+          for f in sorted(glob.glob('build/ekranlar/ders_*.png')):
+              g=Image.open(f).convert('RGB');g=g.resize((330,330*g.height//g.width),Image.LANCZOS);b=io.BytesIO();g.save(b,'WEBP',quality=60);print('IMG',os.path.basename(f),base64.b64encode(b.getvalue()).decode())
+          "
 
       - name: Gerçek tilavet kaydıyla ses motoru testi
         working-directory: proje

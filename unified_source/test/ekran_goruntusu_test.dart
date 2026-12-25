@@ -7,6 +7,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hafizlik_app/ders/fonem_ders_ekrani.dart';
+import 'package:hafizlik_app/ders/takip/hareke_dinleyici.dart';
+import 'package:hafizlik_app/ders/takip/hareke_yargici.dart';
 import 'package:hafizlik_app/ders/takip/tilavet_motoru.dart';
 import 'package:hafizlik_app/hafizlik/quran_veri.dart';
 import 'package:hafizlik_app/kuran/sesli_ayet_bul_ekrani.dart';
@@ -39,6 +41,8 @@ Future<void> _font(String aile, List<String> yollar) async {
   }
   await y.load();
 }
+
+const ilkAyet = 'تَبَاارَكَللَذِۦۦبِيَدِهِلمُلكِوَهُوَعَلَااكُللِشَيءِںںںقَدِۦۦۦۦر';
 
 void main() {
   final kok = GlobalKey();
@@ -81,6 +85,7 @@ void main() {
     });
     await t.runAsync(() async {
       await QuranVeri.sayfa(1);
+      await OkunusTablosu.yukle();
     });
     await t.pumpWidget(RepaintBoundary(
       key: kok,
@@ -138,7 +143,11 @@ void main() {
       b[260] = b[260] == 'ل' ? 'ن' : 'ل';
       b.removeAt(300);
       b.removeRange(330, 352);
-      final motor = _SahteMotor(DuyulanSesler(b));
+      final motor = _SahteMotor(DuyulanSesler(b, [
+        // İlk ayet: bir hareke ve bir kalkale farkıyla.
+        OkunusParcasi(19, 53, true, true, DuyulanOkunus(ilkAyet,
+            List.filled(ilkAyet.length, .99))),
+      ]));
       await ac(t, FonemDersEkrani(ilkSayfa: 562, motorKur: () => motor),
           koyu: koyu);
       expect(find.text('Okumaya başla'), findsOneWidget);
@@ -162,6 +171,7 @@ void main() {
       await bekle(t);
       await t.pump(const Duration(milliseconds: 500));
       expect(find.text('Tekrar oku'), findsOneWidget);
+      expect(find.textContaining('Hareke farkı'), findsOneWidget);
       await cek(t, 'ders_3_sonuc$ek');
       await t.drag(find.byType(ListView).first, const Offset(0, -1500));
       for (var i = 0; i < 8; i++) {

@@ -16,6 +16,7 @@ import '../ortak/tema.dart';
 import 'ders_ekrani.dart';
 import 'takip/ders_kaydi.dart';
 import 'takip/ders_metni.dart';
+import 'takip/hareke_yargici.dart';
 import 'takip/tilavet_hizalayici.dart';
 import 'takip/tilavet_motoru.dart';
 
@@ -194,6 +195,28 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
     }
   }
 
+  /// Kelime → hareke ve tecvid farkları. Tekrar okunan kelimede son okuyuş
+  /// esas alınır.
+  Future<Map<int, List<SesFarki>>> _harekeler(
+      List<OkunusParcasi> parcalar) async {
+    final sonuc = <int, List<SesFarki>>{};
+    if (parcalar.isEmpty) return sonuc;
+    try {
+      final okunuslar = (await OkunusTablosu.yukle()).metnin(_metin!);
+      if (okunuslar == null) return sonuc;
+      for (final p in parcalar) {
+        sonuc.addAll(HarekeYargici.degerlendir(
+          kelimeler: _hizalayici!.okunanKelimeler(p.ilk, p.son),
+          okunuslar: okunuslar,
+          duyulan: p.okunus,
+          nefesleBasladi: p.nefesleBasladi,
+          nefesleBitti: p.nefesleBitti,
+        ));
+      }
+    } catch (_) {/* Hareke bakılamazsa kelime sonucu yine gösterilir. */}
+    return sonuc;
+  }
+
   void _sesGeldi(DuyulanSesler s) {
     if (!mounted || _asama != _Asama.dinliyor) return;
     _hizalayici!.guncelle(s.harfler);
@@ -209,7 +232,10 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
       final sesler = await _motor!.bitir();
       if (!mounted) return;
       _hizalayici!.guncelle(sesler.harfler);
-      final d = _hizalayici!.degerlendir();
+      final d = _hizalayici!
+          .degerlendir()
+          .harekeyle(await _harekeler(sesler.okunuslar));
+      if (!mounted) return;
       HapticFeedback.mediumImpact();
       if (d.okunan == 0) {
         setState(() {
@@ -533,7 +559,8 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
         const SizedBox(height: 16),
         Text(
           'Eûzü-besmele ile başlayabilir, takılınca geri dönüp tekrar edebilirsiniz. '
-          'Kelime ve harfler kontrol edilir; hareke ve tecvid ölçülmez. '
+          'Harf ve hareke farkları ile kalkale, gunne, ihfâ ve med dinlenir; '
+          'emin olunmayan yerde uyarı verilmez. '
           'Ses telefonunuzdan çıkmaz. Sonuç yardımcı bir değerlendirmedir, '
           'hocanızın dinlemesinin yerini tutmaz.',
           style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
@@ -851,7 +878,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                 for (final f in k.farklar)
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    leading: Icon(_simge(k.durum), color: _renk(c, k.durum)),
+                    leading: Icon(_simge(f.tur), color: _renk(c, f.tur)),
                     title: Text(f.aciklama),
                     subtitle: Text([
                       if (f.beklenen.isNotEmpty) 'Beklenen: ${f.beklenen}',
@@ -863,8 +890,7 @@ class _FonemDersEkraniState extends State<FonemDersEkrani>
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
                         'Otomatik değerlendirme yanılabilir. Emin olmak için '
-                        'kelimeyi tekrar okuyun veya hocanıza sorun. '
-                        'Hareke ve tecvid ölçülmez.',
+                        'kelimeyi tekrar okuyun veya hocanıza sorun.',
                         style: t.bodySmall),
                   ),
               ],
@@ -880,6 +906,8 @@ String _ad(KelimeSonucu s) => switch (s) {
       KelimeSonucu.dogru => 'Doğru',
       KelimeSonucu.harf => 'Harf farkı',
       KelimeSonucu.supheli => 'Kontrol edin',
+      KelimeSonucu.hareke => 'Hareke farkı',
+      KelimeSonucu.tecvid => 'Tecvid farkı',
       KelimeSonucu.atlandi => 'Duyulmadı',
       KelimeSonucu.bekliyor => 'Okunmadı',
     };
@@ -888,6 +916,8 @@ IconData _simge(KelimeSonucu s) => switch (s) {
       KelimeSonucu.dogru => Icons.check_circle_rounded,
       KelimeSonucu.harf => Icons.cancel_rounded,
       KelimeSonucu.supheli => Icons.error_rounded,
+      KelimeSonucu.hareke => Icons.change_circle_rounded,
+      KelimeSonucu.tecvid => Icons.graphic_eq_rounded,
       KelimeSonucu.atlandi => Icons.help_rounded,
       KelimeSonucu.bekliyor => Icons.circle_outlined,
     };
@@ -900,7 +930,11 @@ Color _renk(BuildContext context, KelimeSonucu s) {
     KelimeSonucu.harf =>
       koyu ? const Color(0xFFFF9A91) : const Color(0xFFC0352B),
     KelimeSonucu.supheli =>
+      koyu ? const Color(0xFFE3CF7A) : const Color(0xFF7A6400),
+    KelimeSonucu.hareke =>
       koyu ? const Color(0xFFFFB871) : const Color(0xFFB45309),
+    KelimeSonucu.tecvid =>
+      koyu ? const Color(0xFFCDB0FF) : const Color(0xFF7446B8),
     KelimeSonucu.atlandi =>
       koyu ? const Color(0xFF9FB4C7) : const Color(0xFF55697B),
     KelimeSonucu.bekliyor => Theme.of(context).colorScheme.onSurface,

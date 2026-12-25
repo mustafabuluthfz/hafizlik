@@ -63,6 +63,10 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Abdou/quran-asr-small'], modelLisans);
     final motorLisans = await rootBundle.loadString('assets/asr/sherpa-onnx-APACHE.txt');
     yield LicenseEntryWithLineBreaks(['sherpa-onnx'], motorLisans);
+    yield LicenseEntryWithLineBreaks(['Hisnlabs/tajweed-v2'],
+        await rootBundle.loadString('assets/hareke/LICENSE-tajweed-v2-APACHE.txt'));
+    yield LicenseEntryWithLineBreaks(['quran-transcript'],
+        await rootBundle.loadString('assets/hareke/LICENSE-quran-transcript-MIT.txt'));
     yield const LicenseEntryWithLineBreaks(["Kur'an metni (Tanzil)"],
         'Tanzil Quran Text\nCopyright (C) 2007-2026 Tanzil Project\n'
         'License: Creative Commons Attribution 3.0\n\n'

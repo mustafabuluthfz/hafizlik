@@ -10,12 +10,25 @@ import 'package:record/record.dart';
 import 'package:sherpa_onnx/sherpa_onnx.dart' as sherpa;
 
 import 'canli_tanima.dart';
+import 'hareke_dinleyici.dart';
 
 /// Modelin o ana kadar duyduğu harflerin tamamı. Son kelimeler, okuma
 /// sürdükçe düzelebilir.
 class DuyulanSesler {
   final List<String> harfler;
-  const DuyulanSesler(this.harfler);
+
+  /// Bölüm bölüm hareke ve tecvid dinlemesi; yalnız ders bitince dolar.
+  final List<OkunusParcasi> okunuslar;
+  const DuyulanSesler(this.harfler, [this.okunuslar = const []]);
+}
+
+/// [DuyulanSesler.harfler] içindeki bir bölümün harekeli hâli.
+class OkunusParcasi {
+  final int ilk, son;
+  final bool nefesleBasladi, nefesleBitti;
+  final DuyulanOkunus okunus;
+  const OkunusParcasi(this.ilk, this.son, this.nefesleBasladi,
+      this.nefesleBitti, this.okunus);
 }
 
 class MikrofonIzniYok implements Exception {
@@ -29,9 +42,13 @@ class MikrofonIzniYok implements Exception {
 /// paketi sırayla işlenir; [bitir] kuyruk tamamen boşalmadan dönmez.
 class TilavetMotoru {
   /// [sesKaynagi] yalnız testlerde mikrofonun yerine geçer.
-  TilavetMotoru({this.sesKaynagi});
+  TilavetMotoru({this.sesKaynagi, this.harekeDinle = true});
+
+  /// Hareke ve tecvid de dinlensin mi? Ayet aramada gerekmez.
+  final bool harekeDinle;
   final Stream<Uint8List> Function()? sesKaynagi;
 
+  static const _harekeBoyutu = 23173931;
   static const _modelBoyutu = 36081762;
   static const _hiz = 16000;
 
@@ -51,6 +68,14 @@ class TilavetMotoru {
   Completer<DuyulanSesler>? _sonuc;
   int? _artikBayt;
   bool _dinliyor = false;
+
+  // Hareke dinlemesi canlı takibi bekletmesin diye ayrı bir isolate'tedir.
+  SendPort? _harekeci;
+  bool _harekeKuruluyor = false;
+  int _bekleyenParca = 0;
+  final List<List<dynamic>> _parcaKuyrugu = [];
+  final List<OkunusParcasi> _okunuslar = [];
+  Completer<void>? _parcalarBitti;
   bool _kapandi = false;
 
   bool get dinliyor => _dinliyor;
@@ -119,6 +144,38 @@ class TilavetMotoru {
           return;
         }
         if (!_hazir!.isCompleted) _hazir!.complete();
+        if (harekeDinle) _harekeciyiKur();
+      case 'harekehazir':
+        _harekeci = m[1] as SendPort;
+        if (_kapandi) {
+          _harekeci!.send(const ['kapat']);
+          return;
+        }
+        _parcaKuyrugu
+          ..forEach(_harekeci!.send)
+          ..clear();
+      case 'harekeyok':
+        // Hareke modeli açılmazsa ders yalnız kelime ve harf kontrolüyle sürer.
+        _harekeKuruluyor = false;
+        _harekeci = null;
+        _parcaKuyrugu.clear();
+        _bekleyenParca = 0;
+        _parcaKontrol();
+      case 'parca':
+        if (_kapandi || !_harekeKuruluyor) return;
+        _bekleyenParca++;
+        final p = ['dinle', _ders, ...m.skip(1)];
+        final h = _harekeci;
+        h == null ? _parcaKuyrugu.add(p) : h.send(p);
+      case 'okunus':
+        if (m[1] != _ders) return;
+        _bekleyenParca--;
+        if (m[6] != null) {
+          _okunuslar.add(OkunusParcasi(
+              m[2] as int, m[3] as int, m[4] as bool, m[5] as bool,
+              DuyulanOkunus(m[6] as String, (m[7] as List).cast<double>())));
+        }
+        _parcaKontrol();
       case 'ses':
         if (!_kapandi) sesGeldi?.call(_oku(m));
       case 'son':
@@ -142,6 +199,31 @@ class TilavetMotoru {
     }
   }
 
+  int _ders = 0;
+
+  void _parcaKontrol() {
+    final c = _parcalarBitti;
+    if (_bekleyenParca <= 0 && c != null && !c.isCompleted) c.complete();
+  }
+
+  Future<void> _harekeciyiKur() async {
+    if (_harekeKuruluyor || _kapandi) return;
+    _harekeKuruluyor = true;
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final klasor =
+          await Directory('${dir.path}/hareke').create(recursive: true);
+      final model = await _varliktanKopyala('assets/hareke/model-int8.onnx',
+          '${klasor.path}/model-int8.onnx', _harekeBoyutu);
+      if (_kapandi) return;
+      await Isolate.spawn<List<Object>>(
+          _harekeciGovdesi, [_alici!.sendPort, model],
+          debugName: 'hareke-dinleme');
+    } catch (_) {
+      _mesaj(const ['harekeyok']);
+    }
+  }
+
   static DuyulanSesler _oku(List<dynamic> m) =>
       DuyulanSesler((m[1] as List).cast<String>());
 
@@ -151,7 +233,11 @@ class TilavetMotoru {
     if (_kapandi) return;
     _artikBayt = null;
     final akis = sesKaynagi?.call() ?? await _mikrofonuAc();
-    _isci!.send(const ['basla']);
+    _ders++;
+    _bekleyenParca = 0;
+    _parcaKuyrugu.clear();
+    _okunuslar.clear();
+    _isci!.send(['basla', harekeDinle]);
     _dinliyor = true;
     final bitti = _akisBitti = Completer<void>();
     _mikrofon = akis.listen(
@@ -219,7 +305,14 @@ class TilavetMotoru {
     _mikrofon = null;
     final c = _sonuc = Completer<DuyulanSesler>();
     _isci!.send(const ['bitir']);
-    return c.future.timeout(const Duration(minutes: 2));
+    final sesler = await c.future.timeout(const Duration(minutes: 2));
+    if (_bekleyenParca > 0) {
+      final p = _parcalarBitti = Completer<void>();
+      // Yavaş telefonda hareke sonucu gecikirse eldekiyle yetinilir.
+      await p.future.timeout(const Duration(seconds: 45), onTimeout: () {});
+      _parcalarBitti = null;
+    }
+    return DuyulanSesler(sesler.harfler, List.of(_okunuslar));
   }
 
   Future<void> kapat() async {
@@ -234,6 +327,7 @@ class TilavetMotoru {
     } catch (_) {/* zaten durmuş */}
     await _mikrofon?.cancel();
     await _kayit?.dispose();
+    _harekeci?.send(const ['kapat']);
     // Model kendi isolate'inde, işlediği paketten sonra serbest bırakılır.
     if (_isci != null) {
       _isci!.send(const ['kapat']);
@@ -298,7 +392,13 @@ void _isciGovdesi(List<Object> arg) {
     try {
       switch (mesaj.first) {
         case 'basla':
-          canli = CanliTanima(coz);
+          canli = CanliTanima(coz,
+              parcaBitti: mesaj[1] == true
+                  ? (p) => ana.send([
+                        'parca', p.ilk, p.son, p.nefesleBasladi, //
+                        p.nefesleBitti, p.ses,
+                      ])
+                  : null);
         case 'pcm':
           canli?.ekle(mesaj[1] as Float32List);
           // Birikmiş bütün ses paketleri alınsın, sonra tek seferde işlensin.
@@ -322,4 +422,31 @@ void _isciGovdesi(List<Object> arg) {
     }
   });
   ana.send(['hazir', istek.sendPort]);
+}
+
+void _harekeciGovdesi(List<Object> arg) {
+  final ana = arg[0] as SendPort;
+  final istek = ReceivePort();
+  final HarekeDinleyici model;
+  try {
+    model = HarekeDinleyici(arg[1] as String);
+  } catch (_) {
+    ana.send(const ['harekeyok']);
+    istek.close();
+    return;
+  }
+  istek.listen((dynamic m) {
+    final mesaj = m as List;
+    if (mesaj.first == 'kapat') {
+      model.kapat();
+      istek.close();
+      return;
+    }
+    DuyulanOkunus? o;
+    try {
+      o = model.dinle(mesaj[6] as Float32List);
+    } catch (_) {/* Bu bölümün harekesi değerlendirilmez. */}
+    ana.send(['okunus', ...mesaj.sublist(1, 6), o?.sesler, o?.olasilik]);
+  });
+  ana.send(['harekehazir', istek.sendPort]);
 }

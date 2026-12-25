@@ -22,7 +22,7 @@ class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
     with WidgetsBindingObserver {
   static AyetDizini? _dizin;
 
-  final _motor = TilavetMotoru();
+  final _motor = TilavetMotoru(harekeDinle: false);
   final _yazi = TextEditingController();
   bool _aciliyor = false, _dinliyor = false, _araniyor = false;
   String _mesaj = 'Bir ayetin herhangi bir yerinden birkaç kelime okuyun.';
