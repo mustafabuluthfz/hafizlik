@@ -38,11 +38,20 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
     setState(() => _yukleniyor = true);
     final prefs = await SharedPreferences.getInstance();
     _dizin = (prefs.getInt('okuyucu_dizin') ?? 0).clamp(0, okuyucular.length - 1);
-    final indirildi = <int, bool>{};
-    for (var s = 1; s <= 114; s++) {
-      indirildi[s] = await IndirmeYoneticisi.sureIndirildiMi(_okuyucu, s);
+    final okuyucu = _okuyucu;
+    var indirildi = <int, bool>{};
+    var boyut = 0;
+    try {
+      // Sureler birlikte denetlenir; tek tek beklemek listeyi geciktiriyordu.
+      final sonuc = await Future.wait([
+        for (var s = 1; s <= 114; s++)
+          IndirmeYoneticisi.sureIndirildiMi(okuyucu, s),
+      ]);
+      indirildi = {for (var i = 0; i < 114; i++) i + 1: sonuc[i]};
+      boyut = await IndirmeYoneticisi.toplamBoyut();
+    } catch (_) {
+      // Klasör okunamazsa liste yine açılır, sureler inmemiş görünür.
     }
-    final boyut = await IndirmeYoneticisi.toplamBoyut();
     if (!mounted) return;
     setState(() {
       _indirildi = indirildi;

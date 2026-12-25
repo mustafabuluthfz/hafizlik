@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../hafizlik/quran_veri.dart';
+import '../ortak/bilesenler.dart';
 import '../ortak/ikonlar.dart';
 import '../ortak/tema.dart';
 import 'okuyucu.dart';
@@ -230,6 +231,12 @@ class _SesCubuguState extends State<SesCubugu> {
   @override
   Widget build(BuildContext context) {
     final renk = Theme.of(context).colorScheme;
+    // Dar ekranda ya da büyük yazıda, kullanılamayan ileri/geri düğmeleri
+    // yer kaplamasın; yazıya yer kalsın.
+    final dar = MediaQuery.sizeOf(context).width /
+            MediaQuery.textScalerOf(context).scale(1) <
+        300;
+    final atlama = !dar || (_yuklendi && _tekAyetModu == null);
     return Material(
       color: Theme.of(context).cardColor,
       shape: Border(top: BorderSide(color: renk.outlineVariant)),
@@ -250,13 +257,13 @@ class _SesCubuguState extends State<SesCubugu> {
                   Expanded(child: TextButton.icon(
                     onPressed: _hazirlaniyor ? null : _tamSayfaCal,
                     icon: const Icon(Icons.playlist_play_rounded),
-                    label: const Text('Tüm sayfa'),
+                    label: const DugmeYazisi('Tüm sayfa'),
                   )),
                   Expanded(child: TextButton.icon(
                     onPressed: _hocaSecimi != null ? _hocaDurdur : _hocaPaneliniAc,
                     icon: Icon(_hocaSecimi != null
                         ? Icons.stop_circle_outlined : Icons.repeat_rounded),
-                    label: Text(_hocaSecimi != null ? 'Tekrarı durdur' : 'Hoca Dinletisi'),
+                    label: DugmeYazisi(_hocaSecimi != null ? 'Tekrarı durdur' : 'Hoca Dinletisi'),
                   )),
                 ]),
               StreamBuilder<PlayerState>(
@@ -282,7 +289,7 @@ class _SesCubuguState extends State<SesCubugu> {
                               : 'Ayet ${_ayetler[sira].numara} çalıyor';
                       return Row(
                         children: [
-                          IconButton(
+                          if (atlama) IconButton(
                             tooltip: 'Önceki ayet',
                             onPressed: _yuklendi && _tekAyetModu == null && !_hazirlaniyor ? _oynatici.onceki : null,
                             icon: const Icon(Icons.skip_previous_rounded),
@@ -296,7 +303,7 @@ class _SesCubuguState extends State<SesCubugu> {
                             ),
                             child: Icon(calisiyor ? Icons.pause_rounded : Icons.play_arrow_rounded),
                           ),
-                          IconButton(
+                          if (atlama) IconButton(
                             tooltip: 'Sonraki ayet',
                             onPressed: _yuklendi && _tekAyetModu == null && !_hazirlaniyor ? _oynatici.sonraki : null,
                             icon: const Icon(Icons.skip_next_rounded),

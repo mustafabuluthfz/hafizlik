@@ -360,9 +360,11 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
                         label: const Text('Sonraki'),
                       ),
                       Expanded(
-                        child: Text('$_sayfa / ${HafizlikSira.toplamSayfa}',
-                            textAlign: TextAlign.center,
-                            style: t.bodyMedium),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('$_sayfa / ${HafizlikSira.toplamSayfa}',
+                              maxLines: 1, style: t.bodyMedium),
+                        ),
                       ),
                       TextButton.icon(
                         onPressed:
