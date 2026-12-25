@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../ortak/uygulama.dart';
 import '../ortak/tema.dart';
 import '../ortak/mushaf.dart';
 import 'tecvid_sinavi_ekrani.dart';
@@ -172,10 +173,10 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    final aranan = _arama.text.trim().toLowerCase();
+    final aranan = aramaMetni(_arama.text);
     final sonuc = TecvidEkrani.kurallar.where((k) =>
-      '${k.ad} ${k.tanim} ${k.ornek} ${k.kategori}'
-          .toLowerCase().contains(aranan)).toList();
+      aramaMetni('${k.ad} ${k.tanim} ${k.ornek} ${k.kategori}')
+          .contains(aranan)).toList();
     final kaydedilenDersler = TecvidEkrani.kurallar
         .where((k) => _kaydedilenler.contains(k.ad)).toList();
     final renk = Theme.of(context).colorScheme;
@@ -243,7 +244,7 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
             for (final ders in sonuc)
               Padding(padding: const EdgeInsets.only(bottom: 8), child: Card(
                 child: ListTile(
-                  leading: const Icon(Icons.menu_book_outlined, color: kYesil),
+                  leading: const Icon(Icons.menu_book_outlined),
                   title: Text(ders.ad),
                   subtitle: Text(ders.kategori, maxLines: 1),
                   trailing: const Icon(Icons.chevron_right_rounded),
@@ -309,7 +310,7 @@ class _TecvidEkraniState extends State<TecvidEkrani> {
             )),
             const SizedBox(height: 8),
             Card(child: ListTile(
-              leading: const Icon(Icons.rule_rounded, color: kYesil),
+              leading: const Icon(Icons.rule_rounded),
               title: const Text('Tecvid İlkeleri'),
               subtitle: const Text('Arapça ifade ve Türkçe açıklama'),
               trailing: const Icon(Icons.chevron_right_rounded),
@@ -436,8 +437,8 @@ class _TecvidDersDetayState extends State<_TecvidDersDetay> {
               letterSpacing: 1, color: kYesil, fontWeight: FontWeight.w700, fontSize: 11)),
             const SizedBox(height: 12),
             SelectableText(ders.ornek, textDirection: TextDirection.rtl,
-              textAlign: TextAlign.center, style: const TextStyle(
-                fontFamily: kMushafFontu, fontSize: 30, color: kMetin, height: 1.8)),
+              textAlign: TextAlign.center, style: TextStyle(
+                fontFamily: kMushafFontu, fontSize: 30, color: kKagitYazisi, height: 1.8)),
           ]),
         ),
         const SizedBox(height: 20),

@@ -53,14 +53,14 @@ class _KisaSurelerEkraniState extends State<KisaSurelerEkrani> {
         Card(child: Padding(padding: const EdgeInsets.all(14), child: Text('Namazlarda sık okunan kısa sureleri ezberleyin, metnini inceleyin ve seçtiğiniz kârîden dinleyin. Ses dosyaları indirilerek çevrimdışı kullanılabilir.', style: Theme.of(context).textTheme.bodyMedium))),
         const SizedBox(height: 8),
         for (final s in liste) Card(child: ListTile(
-          leading: CircleAvatar(backgroundColor: kYesil.withOpacity(.12), child: Text('${s.no}', style: const TextStyle(color: kYesil))),
+          leading: CircleAvatar(backgroundColor: kYesil.withOpacity(.12), child: Text('${s.no}', style: TextStyle(color: Theme.of(context).colorScheme.primary))),
           title: Text(s.trAd, style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text('${s.ayetSayisi} ayet · ${s.trAnlam}'),
           trailing: IconButton(tooltip: 'Sureyi sesli dinle', icon: Icon(_calanSure == s.no ? Icons.volume_up : Icons.play_circle_outline), onPressed: () => _dinle(s.no)),
           onTap: () async {
             final ayetler = (await QuranVeri.tumAyetler()).where((a) => a.sure == s.no).toList();
             if (!context.mounted || ayetler.isEmpty) return;
-            showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (c) => DraggableScrollableSheet(expand: false, builder: (_, sc) => ListView(controller: sc, padding: const EdgeInsets.all(16), children: [Text('${s.trAd} · ${s.ad}', style: Theme.of(c).textTheme.titleLarge), const SizedBox(height: 12), Container(color: kKagitRengi, padding: const EdgeInsets.all(16), child: Text(ayetler.map((a) => '${a.metin} ۝${a.numara}').join(' '), textDirection: TextDirection.rtl, textAlign: TextAlign.justify, style: const TextStyle(fontFamily: kMushafFontu, fontSize: 25, height: 2))), const SizedBox(height: 12), FilledButton.icon(onPressed: () { Navigator.pop(c); _dinle(s.no); }, icon: const Icon(Icons.play_arrow), label: const Text('Sureyi dinle'))])));
+            showModalBottomSheet(context: context, isScrollControlled: true, showDragHandle: true, builder: (c) => DraggableScrollableSheet(expand: false, builder: (_, sc) => ListView(controller: sc, padding: const EdgeInsets.all(16), children: [Text('${s.trAd} · ${s.ad}', style: Theme.of(c).textTheme.titleLarge), const SizedBox(height: 12), Container(color: kKagitRengi, padding: const EdgeInsets.all(16), child: Text(ayetler.map((a) => '${a.metin} ۝${a.numara}').join(' '), textDirection: TextDirection.rtl, textAlign: TextAlign.justify, style: TextStyle(fontFamily: kMushafFontu, fontSize: 25, height: 2, color: kKagitYazisi))), const SizedBox(height: 12), FilledButton.icon(onPressed: () { Navigator.pop(c); _dinle(s.no); }, icon: const Icon(Icons.play_arrow), label: const Text('Sureyi dinle'))])));
           },
         )),
       ]),

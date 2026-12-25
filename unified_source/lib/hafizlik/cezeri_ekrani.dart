@@ -22,7 +22,7 @@ class _CezeriEkraniState extends State<CezeriEkrani> {
         color: kKagitRengi,
         borderRadius: BorderRadius.circular(kYaricap12),
       ),
-      child: Column(
+      child: DefaultTextStyle.merge(style: TextStyle(color: kKagitYazisi), child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
@@ -35,7 +35,7 @@ class _CezeriEkraniState extends State<CezeriEkrani> {
             const Divider(height: 18),
             Text('Meal: $meal', style: const TextStyle(fontWeight: FontWeight.w600, height: 1.4)),
             const SizedBox(height: 6),
-            Text('Açıklama: ${b.turkce}', style: TextStyle(height: 1.4, color: Colors.brown.shade700)),
+            Text('Açıklama: ${b.turkce}', style: const TextStyle(height: 1.4)),
           ],
           if (b.ekBeyit)
             const Padding(
@@ -43,7 +43,7 @@ class _CezeriEkraniState extends State<CezeriEkrani> {
               child: Text('Ek beyit', style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic)),
             ),
         ],
-      ),
+      )),
     );
   }
 
@@ -80,7 +80,7 @@ class _CezeriEkraniState extends State<CezeriEkrani> {
           for (var bi = 0; bi < cezeriBablar.length; bi++)
             Card(
               child: ExpansionTile(
-                leading: const Icon(Icons.menu_book_rounded, color: kYesil),
+                leading: const Icon(Icons.menu_book_rounded),
                 title: Text(cezeriBablar[bi].ad,
                     textDirection: TextDirection.rtl,
                     style: const TextStyle(fontFamily: 'Amiri', fontSize: 20)),

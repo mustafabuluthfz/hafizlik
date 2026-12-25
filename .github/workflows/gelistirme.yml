@@ -1,0 +1,101 @@
+name: Geliştirme sürümü - test et ve APK üret
+
+# Geliştirme dallarındaki her değişikliği test eder, ekran görüntüsü alır ve
+# telefondaki asıl uygulamanın yanına kurulabilen ayrı bir test APK'sı üretir.
+on:
+  push:
+    branches: ['gelistirme/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gelistirme-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kaynak politikası testi
+        run: python3 ci/test_build_source.py
+
+      - name: Ses modellerini önbellekten al
+        uses: actions/cache@v4
+        with:
+          path: modeller
+          key: modeller-${{ hashFiles('unified_source/MODELS.sha256') }}
+
+      - name: Projeyi hazırla
+        run: |
+          set -euo pipefail
+          (cd unified_source && sha256sum -c --quiet SOURCE.sha256)
+          mkdir -p modeller proje
+          indir() { test -f "modeller/$1" || curl --fail --location --retry 5 -o "modeller/$1" "$2"; }
+          indir model.int8.onnx https://huggingface.co/Abdou/quran-asr-small/resolve/main/model.int8.onnx
+          indir zipformer_p_arabic_v3.1.int8.onnx https://github.com/alheekmahlib/quran_audio/releases/download/zipformer-model-v1/zipformer_p_arabic_v3.1.int8.onnx
+          cp -a unified_source/. proje/
+          cp modeller/model.int8.onnx proje/assets/asr/
+          cp modeller/zipformer_p_arabic_v3.1.int8.onnx proje/assets/quran_lab/
+          (cd proje && sha256sum -c MODELS.sha256)
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.0'
+          channel: stable
+          cache: true
+
+      - name: Paketler, simge ve açılış ekranı
+        working-directory: proje
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+          dart run flutter_native_splash:create
+
+      - name: Kod denetimi (yalnız gerçek hatalar durdurur)
+        working-directory: proje
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib test
+
+      - name: Testler ve ekran görüntüleri
+        working-directory: proje
+        run: flutter test
+
+      - name: Ekran görüntülerini sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ekran-goruntuleri
+          path: proje/build/ekranlar/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
+      - name: Test imza anahtarı
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: test-anahtari-v1
+
+      - name: Test APK derle
+        working-directory: proje
+        env:
+          TEST_SURUMU: '1'
+        run: flutter build apk --release --target-platform android-arm,android-arm64
+
+      - name: Test APK'yı sakla
+        uses: actions/upload-artifact@v4
+        with:
+          name: mushaf-yoldasim-TEST
+          path: proje/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -118,10 +118,10 @@ class _ZikirmatikEkraniState extends State<ZikirmatikEkrani> {
                 _zikir.arapca,
                 textDirection: TextDirection.rtl,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: kMushafFontu,
                   fontSize: 30,
-                  color: kYesil,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
               ),
             const Spacer(),

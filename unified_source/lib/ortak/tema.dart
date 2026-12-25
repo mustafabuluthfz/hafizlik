@@ -96,10 +96,16 @@ ThemeData _tema(Brightness parlaklik) {
       shape: const CircleBorder())),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: kart,
-      indicatorColor: koyu ? kYesilAcik.withOpacity(.28) : const Color(0xFFE5E5D0),
+      indicatorColor: semalar.primaryContainer,
       elevation: 0,
       height: 80,
-      labelTextStyle: WidgetStateProperty.all(const TextStyle(fontWeight: FontWeight.w700)),
+      iconTheme: WidgetStateProperty.resolveWith((d) => IconThemeData(
+          size: 24,
+          color: d.contains(WidgetState.selected)
+              ? semalar.onPrimaryContainer
+              : semalar.onSurfaceVariant)),
+      labelTextStyle: WidgetStateProperty.all(TextStyle(
+          fontSize: 12, fontWeight: FontWeight.w700, color: semalar.onSurface)),
     ),
     cardTheme: CardThemeData(
       color: kart,
@@ -112,15 +118,15 @@ ThemeData _tema(Brightness parlaklik) {
         ),
       ),
     ),
-    listTileTheme: const ListTileThemeData(
-      iconColor: kYesil,
+    listTileTheme: ListTileThemeData(
+      iconColor: semalar.primary,
       dense: false,
       minLeadingWidth: 30,
       minVerticalPadding: 7,
-      contentPadding: EdgeInsets.symmetric(horizontal: kBosluk16, vertical: kBosluk4),
+      contentPadding: const EdgeInsets.symmetric(horizontal: kBosluk16, vertical: kBosluk4),
     ),
     dividerTheme: DividerThemeData(
-      color: koyu ? Colors.white12 : const Color(0xFFE2D6BF),
+      color: koyu ? Colors.white12 : const Color(0xFFDDEAE5),
       space: 1,
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -132,7 +138,8 @@ ThemeData _tema(Brightness parlaklik) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 48),
-        side: const BorderSide(color: kAltin),
+        foregroundColor: semalar.primary,
+        side: BorderSide(color: semalar.outlineVariant),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(kYaricap12)),
       ),
     ),
@@ -149,7 +156,7 @@ ThemeData _tema(Brightness parlaklik) {
       ),
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: koyu ? const Color(0xFF1B3832) : const Color(0xFFE9E9D7),
+      backgroundColor: koyu ? const Color(0xFF1B3832) : const Color(0xFFEDF3F0),
       selectedColor: semalar.primaryContainer,
       side: BorderSide(color: kAltin.withOpacity(0.3)),
       labelStyle: TextStyle(color: semalar.onSurface, fontWeight: FontWeight.w600),

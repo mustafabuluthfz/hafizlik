@@ -29,6 +29,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // TEST_SURUMU=1 ile derlenen APK ayrı bir uygulama olarak kurulur;
+        // telefondaki asıl uygulamaya ve kayıtlarına dokunmaz.
+        val testSurumu = System.getenv("TEST_SURUMU") == "1"
+        if (testSurumu) applicationIdSuffix = ".test"
+        manifestPlaceholders["uygulamaAdi"] =
+            if (testSurumu) "Mushaf Yoldaşım Test" else "Mushaf Yoldaşım"
     }
 
     buildTypes {

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bildirim/bildirim_plani.dart';
 import 'bildirim/bildirim_servisi.dart';
 import 'karsilama/karsilama_ekrani.dart';
 import 'karsilama/kullanim_onayi.dart';
@@ -22,6 +23,7 @@ import 'esma/esmaul_husna_ekrani.dart';
 import 'hatim/hatim_ekrani.dart';
 import 'zikir/zikirmatik_ekrani.dart';
 import 'bulmaca/bulmaca_ekrani.dart';
+import 'bulmaca/sureler.dart';
 import 'ders/fonem_ders_ekrani.dart';
 import 'hafizlik/bugunku_sayfa.dart';
 import 'hafizlik/calisma_programi_ekrani.dart';
@@ -45,6 +47,7 @@ import 'ortak/bilesenler.dart';
 import 'ortak/hadisler.dart';
 import 'ortak/tema.dart';
 import 'ortak/ikonlar.dart';
+import 'ortak/uygulama.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -60,10 +63,13 @@ Future<void> main() async {
     final motorLisans = await rootBundle.loadString('assets/asr/sherpa-onnx-APACHE.txt');
     yield LicenseEntryWithLineBreaks(['sherpa-onnx'], motorLisans);
   });
-  await BildirimServisi.baslat();
+  try {
+    await BildirimServisi.baslat();
+  } catch (_) {/* Bildirim açılamasa da uygulama açılır. */}
   final karsilamaTamam = await KarsilamaEkrani.tamamlandiMi();
   final kullanimOnayiVar = await KullanimOnayiEkrani.onaylandiMi();
   runApp(HafizlikApp(ilkAcilis: !karsilamaTamam, kullanimOnayiVar: kullanimOnayiVar));
+  unawaited(bildirimleriYenile().catchError((Object _) {}));
 }
 
 class HafizlikApp extends StatelessWidget {
@@ -135,10 +141,10 @@ final List<_Bolum> _kuranSekmesi = [
 final List<_Bolum> _hafizSekmesi = [
   _Bolum('Hafızlık Yap', 'Günün sayfası ve hoca dinletisi', AppIkonlari.sayfa,
       const Color(0xFF2E7D32), (c) => const HafizlikSayfaEkrani()),
+  _Bolum('Ders Dinlet', 'Ezberden oku, hataları gör', AppIkonlari.ders,
+      const Color(0xFFB8860B), (c) => const FonemDersEkrani()),
   _Bolum('Bulmaca', 'Ayet soruları', AppIkonlari.bulmaca,
       const Color(0xFF3949AB), (c) => const BulmacaEkrani()),
-  _Bolum('Ders Dinlet', 'Ezberini takip et', AppIkonlari.ders,
-      const Color(0xFFB8860B), (c) => const FonemDersEkrani()),
   _Bolum('Kısa Sureler', 'Namaz surelerini öğren', Icons.menu_book_rounded,
       const Color(0xFF5D4037), (c) => const KisaSurelerEkrani()),
   _Bolum('Tecvid Öğren', 'Kuralları örnekleriyle öğren', Icons.school_rounded,
@@ -225,20 +231,19 @@ class _AnaIskeletState extends State<AnaIskelet> {
         onDestinationSelected: (i) => setState(() => _sekme = i),
         destinations: const [
           NavigationDestination(
-              icon: Icon(AppIkonlari.ana, size: 17, color: kYesil),
-              selectedIcon: Icon(AppIkonlari.ana, size: 18, color: kYesil),
+              icon: Icon(AppIkonlari.ana),
               label: 'Ana'),
           NavigationDestination(
-              icon: Icon(AppIkonlari.kuranOutline, size: 17, color: Color(0xFF3F7297)),
-              selectedIcon: Icon(AppIkonlari.kuran, size: 18, color: Color(0xFF3F7297)),
+              icon: Icon(AppIkonlari.kuranOutline),
+              selectedIcon: Icon(AppIkonlari.kuran),
               label: "Kur'an"),
           NavigationDestination(
-              icon: Icon(AppIkonlari.hafizlikOutline, size: 17, color: Color(0xFFA8753B)),
-              selectedIcon: Icon(AppIkonlari.hafizlik, size: 18, color: Color(0xFFA8753B)),
+              icon: Icon(AppIkonlari.hafizlikOutline),
+              selectedIcon: Icon(AppIkonlari.hafizlik),
               label: 'Hafızlık'),
           NavigationDestination(
-              icon: Icon(AppIkonlari.araclarOutline, size: 17, color: Color(0xFF8C6589)),
-              selectedIcon: Icon(AppIkonlari.araclar, size: 18, color: Color(0xFF8C6589)),
+              icon: Icon(AppIkonlari.araclarOutline),
+              selectedIcon: Icon(AppIkonlari.araclar),
               label: 'Araçlar'),
         ],
       ),
@@ -261,27 +266,19 @@ class _SekmeSayfasiState extends State<SekmeSayfasi> {
   void dispose() { _arama.dispose(); super.dispose(); }
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final q = _arama.text.trim().toLowerCase();
+    final q = aramaMetni(_arama.text);
     final liste = widget.bolumler.where((b) =>
-      '${b.baslik} ${b.altyazi}'.toLowerCase().contains(q)).toList();
+      aramaMetni('${b.baslik} ${b.altyazi}').contains(q)).toList();
     return Scaffold(
       appBar: AppBar(title: Text(widget.baslik)),
       body: CustomScrollView(slivers: [
-        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 22, 16, 8),
+        SliverPadding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           sliver: SliverToBoxAdapter(child: Column(
             crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(widget.baslik == 'Hafızlık' ? 'Ezber yolculuğun' :
-                widget.baslik == "Kur'an" ? 'Kur’an Kütüphanesi' : 'Araçlar ve ayarlar',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 5),
-              Text('${widget.bolumler.length} özellik • İhtiyacın olan bölüme kolayca ulaş.',
-                style: TextStyle(color: cs.onSurfaceVariant)),
-              const SizedBox(height: 14),
               TextField(controller: _arama, onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(prefixIcon: Icon(Icons.search_rounded),
                   hintText: 'Bölüm ara')),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ]))),
         if (liste.isEmpty)
           const SliverFillRemaining(hasScrollBody: false,
@@ -319,6 +316,9 @@ class _AnaEkranState extends State<AnaEkran> {
   int _bugunSayfa = 0;
   int _okunanGun = 0;
   bool _bugunOkundu = false;
+
+  /// Pazartesiden pazara bu haftanın okunan günleri.
+  List<bool> _hafta = List.filled(7, false);
   late Future<Ayet?> _gununAyeti;
   late Future<(String, DateTime)?> _sonrakiVakit;
   Timer? _anaSayac;
@@ -358,6 +358,11 @@ class _AnaEkranState extends State<AnaEkran> {
       _bugunSayfa = sayfa;
       _okunanGun = gunler.length;
       _bugunOkundu = gunler.contains(IlerlemeDepo.gunAnahtari(bugun));
+      _hafta = [
+        for (var i = 1; i <= 7; i++)
+          gunler.contains(IlerlemeDepo.gunAnahtari(
+              DateTime(bugun.year, bugun.month, bugun.day - bugun.weekday + i))),
+      ];
     });
   }
 
@@ -409,7 +414,9 @@ class _AnaEkranState extends State<AnaEkran> {
             _BugunKarti(
               sayfa: _bugunSayfa,
               okundu: _bugunOkundu,
+              hafta: _hafta,
               onOkut: () => _ac((_) => const HafizlikSayfaEkrani()),
+              onDinlet: () => _ac((_) => const FonemDersEkrani()),
             ),
             const SizedBox(height: kBosluk12),
             IntrinsicHeight(
@@ -437,11 +444,11 @@ class _AnaEkranState extends State<AnaEkran> {
             LayoutBuilder(builder: (context, constraints) {
               final sutun = constraints.maxWidth > 610 ? 3 : 2;
               final islemler = <Widget>[
-                _HizliIslem(icon: Icons.mic_rounded, ad: 'Ders dinlet',
-                  renk: const Color(0xFFB8912F),
-                  onTap: () => _ac((_) => const FonemDersEkrani())),
                 _HizliIslem(icon: Icons.menu_book_rounded, ad: 'Kur’an oku',
                   renk: kYesil, onTap: () => _ac((_) => const KuranOkumaEkrani())),
+                _HizliIslem(icon: Icons.manage_search_rounded, ad: 'Sesle ayet bul',
+                  renk: const Color(0xFFB8912F),
+                  onTap: () => _ac((_) => const SesliAyetBulEkrani())),
                 _HizliIslem(icon: Icons.school_rounded, ad: 'Tecvid akademisi',
                   renk: const Color(0xFF386F88), onTap: () => _ac((_) => const TecvidEkrani())),
                 _HizliIslem(icon: Icons.volunteer_activism_rounded, ad: 'Dualar',
@@ -454,7 +461,7 @@ class _AnaEkranState extends State<AnaEkran> {
                 itemCount: islemler.length,
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: sutun, crossAxisSpacing: 12, mainAxisSpacing: 12,
-                  mainAxisExtent: 66),
+                  mainAxisExtent: 64),
                 itemBuilder: (context, index) => islemler[index]);
             }),
             const SizedBox(height: kBosluk24),
@@ -509,10 +516,9 @@ class _HizliIslem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final koyu = Theme.of(context).brightness == Brightness.dark;
     final cs = Theme.of(context).colorScheme;
     return Material(
-      color: Color.alphaBlend(renk.withOpacity(koyu ? .09 : .075), cs.surface),
+      color: cs.surface,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -521,13 +527,13 @@ class _HizliIslem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: renk.withOpacity(.19)),
+            border: Border.all(color: cs.outlineVariant),
           ),
           child: Row(children: [
             _KucukRenkliIkon(ikon: icon, renk: renk, cap: 30, ikonBoyutu: 16),
             const SizedBox(width: 9),
             Expanded(child: Text(ad, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700))),
           ]),
         ),
       ),
@@ -588,23 +594,12 @@ class _SelamBasligi extends StatelessWidget {
                 textDirection: TextDirection.rtl,
                 style: TextStyle(fontFamily: kMushafFontu, fontSize: 22, color: kAltinAcik),
               ),
-              const SizedBox(height: 18),
-              const Text('MUSHAF YOLDAŞIM  •  GÜNLÜK YOLCULUK', style: TextStyle(
-                color: kAltinAcik, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 1.7)),
-              const SizedBox(height: 6),
+              const SizedBox(height: 14),
               Text(_selamlama,
                   style: const TextStyle(
                       color: Colors.white, fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: kBosluk4),
               Text(_tarih, style: const TextStyle(color: Colors.white70, fontSize: 13)),
-              const SizedBox(height: 14),
-              Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(color: Colors.white.withOpacity(.1), borderRadius: BorderRadius.circular(30)),
-                child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.auto_awesome_rounded, color: kAltinAcik, size: 15),
-                  SizedBox(width: 7),
-                  Text('Bugünkü çalışmanı tamamla', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))
-                ])),
             ],
           ),
         ],
@@ -613,58 +608,106 @@ class _SelamBasligi extends StatelessWidget {
   }
 }
 
-/// Bugünkü sayfa: ana eylem.
+/// Bugünkü sayfa: ana eylemler ve haftanın durumu.
 class _BugunKarti extends StatelessWidget {
   final int sayfa;
   final bool okundu;
+  final List<bool> hafta;
   final VoidCallback onOkut;
+  final VoidCallback onDinlet;
 
-  const _BugunKarti({required this.sayfa, required this.okundu, required this.onOkut});
+  const _BugunKarti({
+    required this.sayfa,
+    required this.okundu,
+    required this.hafta,
+    required this.onOkut,
+    required this.onDinlet,
+  });
+
+  static const _harfler = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final bugun = DateTime.now().weekday - 1;
     return AppCard(
-      padding: const EdgeInsets.all(kBosluk16),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: kAltinAcik.withOpacity(0.5),
-              borderRadius: BorderRadius.circular(kYaricap12),
-            ),
-            alignment: Alignment.center,
-            child: Text(sayfa == 0 ? '-' : '$sayfa',
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kYesil)),
-          ),
-          const SizedBox(width: kBosluk16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Bugünkü sayfa', style: t.titleMedium),
+                Text(sayfa == 0 ? 'Bugünkü sayfa' : 'Bugün $sayfa. sayfa',
+                    style: t.titleLarge),
                 const SizedBox(height: 2),
                 Text(
                   okundu
-                      ? 'Bugün okundu. Maşallah!'
+                      ? 'Bugünkü ders tamamlandı, maşallah.'
                       : (sayfa == 0 ? 'Yükleniyor' : '${HafizlikSira.cuzOf(sayfa)}. cüz'),
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6)),
+                  style: TextStyle(color: cs.onSurfaceVariant),
                 ),
               ],
             ),
           ),
-          if (!okundu)
-            FilledButton(
+          if (okundu)
+            Icon(AppIkonlari.tamam, color: cs.primary, size: 32),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          for (var i = 0; i < 7; i++)
+            Expanded(
+              child: Semantics(
+                label: '${_gunler[i]}, ${hafta[i] ? 'okundu' : 'okunmadı'}',
+                excludeSemantics: true,
+                child: Column(children: [
+                  Container(
+                    width: 28,
+                    height: 28,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: hafta[i] ? cs.primary : null,
+                      border: Border.all(
+                        width: i == bugun ? 2 : 1,
+                        color: hafta[i] || i == bugun
+                            ? cs.primary
+                            : cs.outlineVariant,
+                      ),
+                    ),
+                    child: hafta[i]
+                        ? Icon(Icons.check_rounded, size: 18, color: cs.onPrimary)
+                        : null,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(_harfler[i],
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              i == bugun ? FontWeight.w800 : FontWeight.w500,
+                          color: cs.onSurfaceVariant)),
+                ]),
+              ),
+            ),
+        ]),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(
+            child: OutlinedButton.icon(
               onPressed: onOkut,
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              child: const Text('Oku'),
-            )
-          else
-            const Icon(AppIkonlari.tamam, color: kYesil, size: 28),
-        ],
-      ),
+              icon: const Icon(Icons.menu_book_rounded),
+              label: const Text('Çalış'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: onDinlet,
+              icon: const Icon(Icons.mic_rounded),
+              label: const Text('Ders dinlet'),
+            ),
+          ),
+        ]),
+      ]),
     );
   }
 }
@@ -754,104 +797,8 @@ class _HadisKarti extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.5),
           ),
           const SizedBox(height: kBosluk12),
-          Text(hadis.kaynak, style: const TextStyle(fontSize: 12, color: kIkincilMetin)),
+          Text(hadis.kaynak, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
         ],
-      ),
-    );
-  }
-}
-
-/// Üst alan: yeşil zemin, İslami desen, besmele ve seri rozeti.
-class _Ust extends StatelessWidget {
-  final int seri;
-
-  const _Ust({required this.seri});
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: Container(
-        height: 200,
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [kYesil, kYesilAcik],
-          ),
-        ),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: CustomPaint(painter: IslimiDesen())),
-            SafeArea(
-              bottom: false,
-              child: Stack(
-                children: [
-                  Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
-                          textDirection: TextDirection.rtl,
-                          style: TextStyle(
-                            fontFamily: kMushafFontu,
-                            fontSize: 30,
-                            color: kAltinAcik,
-                            shadows: [
-                              Shadow(
-                                color: Colors.black.withOpacity(0.25),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Container(width: 60, height: 1.5, color: kAltin),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'Hafızlık',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (seri > 0)
-                    Positioned(
-                      right: 16,
-                      top: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: kAltin.withOpacity(0.9),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(AppIkonlari.seri,
-                                size: 18, color: Colors.white),
-                            const SizedBox(width: 4),
-                            Text('$seri gün',
-                                style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -866,7 +813,6 @@ class _GununAyetiKarti extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
         color: kKagitRengi,
@@ -881,8 +827,8 @@ class _GununAyetiKarti extends StatelessWidget {
               Icon(AppIkonlari.esma, size: 16, color: kAltin),
               const SizedBox(width: 6),
               Text(
-                'Günün ayeti · Sure ${ayet.sure}, Ayet ${ayet.numara}',
-                style: TextStyle(fontSize: 12, color: Colors.brown.shade700),
+                '${sureler[ayet.sure - 1].trAd} suresi, ${ayet.numara}. ayet',
+                style: TextStyle(fontSize: 12, color: kKagitYazisi),
               ),
             ],
           ),
@@ -893,11 +839,11 @@ class _GununAyetiKarti extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textDirection: TextDirection.rtl,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: kMushafFontu,
-              fontSize: 20,
+              fontSize: 22,
               height: 1.8,
-              color: kYesil,
+              color: kKagitYazisi,
             ),
           ),
         ],
@@ -926,10 +872,9 @@ class _KartTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final koyu = Theme.of(context).brightness == Brightness.dark;
     final renk = bolum.renk;
     return Material(
-      color: Color.alphaBlend(renk.withOpacity(koyu ? .09 : .055), cs.surface),
+      color: cs.surface,
       borderRadius: BorderRadius.circular(16),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -938,10 +883,10 @@ class _KartTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: renk.withOpacity(koyu ? .30 : .18)),
+            border: Border.all(color: cs.outlineVariant),
           ),
           child: Row(children: [
-            _KucukRenkliIkon(ikon: bolum.ikon, renk: renk, cap: 36, ikonBoyutu: 18),
+            _KucukRenkliIkon(ikon: bolum.ikon, renk: renk, cap: 40, ikonBoyutu: 20),
             const SizedBox(width: 11),
             Expanded(child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -949,13 +894,13 @@ class _KartTile extends StatelessWidget {
               children: [
                 Text(bolum.baslik, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    fontSize: 13, fontWeight: FontWeight.w800)),
+                    fontSize: 15, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Text(bolum.altyazi, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+                  style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant)),
               ],
             )),
-            Icon(Icons.chevron_right_rounded, color: renk.withOpacity(.82), size: 17),
+            Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant, size: 20),
           ]),
         ),
       ),

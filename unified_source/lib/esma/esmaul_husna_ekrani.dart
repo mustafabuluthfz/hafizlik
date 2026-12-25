@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ortak/uygulama.dart';
 import '../ortak/mushaf.dart';
 import '../ortak/tema.dart';
 import '../ortak/ikonlar.dart';
@@ -175,11 +176,11 @@ class _EsmaulHusnaEkraniState extends State<EsmaulHusnaEkrani> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final q = _ara.trim().toLowerCase();
+    final q = aramaMetni(_ara);
     final liste = esmaulHusna.where((e) =>
       (!_yalnizFavoriler || _favoriler.contains(e.no)) &&
-      (q.isEmpty || e.okunus.toLowerCase().contains(q) ||
-        e.anlam.toLowerCase().contains(q) || e.arapca.contains(_ara.trim()) || '${e.no}' == q)).toList();
+      (q.isEmpty || aramaMetni(e.okunus).contains(q) ||
+        aramaMetni(e.anlam).contains(q) || e.arapca.contains(_ara.trim()) || '${e.no}' == q)).toList();
     return Scaffold(
       appBar: AppBar(title: const Text('Esmaül Hüsna')),
       body: Column(children: [

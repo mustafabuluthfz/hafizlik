@@ -129,7 +129,7 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
             IconButton(onPressed: _sayfa > 1 ? () => _sayfayaGit(_sayfa - 1) : null, icon: const Icon(Icons.chevron_left)),
             Expanded(child: InkWell(onTap: _sayfaSec, child: Column(children: [
               Text('$_sayfa. Sayfa', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
-              Text('${HafizlikSira.cuzOf(_sayfa)}. Cüz', style: const TextStyle(color: kIkincilMetin)),
+              Text('${HafizlikSira.cuzOf(_sayfa)}. Cüz', style: const TextStyle()),
             ]))),
             IconButton(onPressed: _sayfa < HafizlikSira.toplamSayfa ? () => _sayfayaGit(_sayfa + 1) : null, icon: const Icon(Icons.chevron_right)),
           ]),
@@ -144,7 +144,7 @@ class _EzberAtolyesiEkraniState extends State<EzberAtolyesiEkrani> {
             ]),
             if (!_soluk) Row(children: [const Text('Gizleme'), Expanded(child: Slider(value: _gizleme.toDouble(), min: 0, max: 4, divisions: 4,
               label: _gizleme == 0 ? 'Kapalı' : '${_gizleme * 25}%', onChanged: (v) => setState(() => _gizleme = v.round()))), Text('${_gizleme * 25}%')]),
-            Text(_soluk ? 'Metni soluk göstererek ezberden okumayı deneyin.' : 'Kelimelerin bir kısmını veya tamamını gizleyerek kendinizi sınayın.', style: const TextStyle(fontSize: 12, color: kIkincilMetin)),
+            Text(_soluk ? 'Metni soluk göstererek ezberden okumayı deneyin.' : 'Kelimelerin bir kısmını veya tamamını gizleyerek kendinizi sınayın.', style: const TextStyle(fontSize: 12)),
           ]))),
           Row(children: [
             Expanded(child: OutlinedButton.icon(onPressed: _baslangicSonKontrolu, icon: const Icon(Icons.first_page_rounded), label: const Text('Başlangıç / Bitiş'))),

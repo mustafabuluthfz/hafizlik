@@ -129,7 +129,7 @@ class _NamazEkraniState extends State<NamazEkrani>
     final liste = <MapEntry<String, DateTime>>[];
     if (_konum != null && _namazBildirim) {
       final bugun = DateTime.now();
-      for (var gun = 0; gun < 7; gun++) {
+      for (var gun = 0; gun < BildirimServisi.planGunu; gun++) {
         final tarih = DateTime(bugun.year, bugun.month, bugun.day + gun);
         liste.addAll(_hesapla(tarih).entries);
       }
@@ -397,7 +397,7 @@ class _NamazEkraniState extends State<NamazEkrani>
       ],
       const SizedBox(height: 8),
       Card(child: ListTile(
-        leading: const Icon(Icons.tune_rounded, color: kYesil),
+        leading: const Icon(Icons.tune_rounded),
         title: const Text('Vakit ayarları', style: TextStyle(fontWeight: FontWeight.w700)),
         subtitle: Text(duzeltilen
             ? 'Dakika düzeltmeleri etkin · düzenlemek için dokun'
@@ -410,7 +410,7 @@ class _NamazEkraniState extends State<NamazEkrani>
       const SizedBox(height: 10),
       Card(child: Column(children: [
         SwitchListTile.adaptive(
-          secondary: const Icon(Icons.notifications_active_outlined, color: kYesil),
+          secondary: const Icon(Icons.notifications_active_outlined),
           title: const Text('Namaz vakti bildirimi'),
           subtitle: const Text('Her vakit için hatırlatma'),
           value: _namazBildirim,
@@ -418,7 +418,7 @@ class _NamazEkraniState extends State<NamazEkrani>
         ),
         const Divider(height: 1),
         SwitchListTile.adaptive(
-          secondary: const Icon(Icons.menu_book_outlined, color: kYesil),
+          secondary: const Icon(Icons.menu_book_outlined),
           title: const Text('Günlük okuma hatırlatması'),
           subtitle: Text('Her gün ${_hatirlatmaSaati.format(context)}'),
           value: _hatirlatmaAcik,
@@ -427,7 +427,7 @@ class _NamazEkraniState extends State<NamazEkrani>
         if (_hatirlatmaAcik) ...[
           const Divider(height: 1),
           ListTile(
-            leading: const Icon(Icons.schedule_rounded, color: kYesil),
+            leading: const Icon(Icons.schedule_rounded),
             title: const Text('Hatırlatma saati'),
             trailing: Text(_hatirlatmaSaati.format(context)),
             onTap: _saatSec,
@@ -436,7 +436,7 @@ class _NamazEkraniState extends State<NamazEkrani>
       ])),
       const SizedBox(height: 16),
       Card(child: ListTile(
-        leading: const Icon(Icons.widgets_outlined, color: kYesil),
+        leading: const Icon(Icons.widgets_outlined),
         title: const Text('Ana ekran widget’ları'),
         subtitle: const Text('Kompakt, orta ve geniş seçenekler. Telefonun ana ekranında '
             'boş bir yere uzun basarak widget ekleyebilirsiniz.'),

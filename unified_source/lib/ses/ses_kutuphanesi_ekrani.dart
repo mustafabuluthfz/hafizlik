@@ -159,7 +159,7 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
                   child: Row(children: [
                     Container(padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(color: const Color(0xFFE2F3EB),borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.headphones_rounded, color: kYesil, size: 19)),
+                      child: const Icon(Icons.headphones_rounded, size: 19)),
                     const SizedBox(width: 12),
                     const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('Dinleme ve ses kütüphanesi', style: TextStyle(fontWeight: FontWeight.w800)),
@@ -182,7 +182,7 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
                 AppCard(
                   child: Row(
                     children: [
-                      const Icon(AppIkonlari.indir, color: kYesil),
+                      const Icon(AppIkonlari.indir),
                       const SizedBox(width: kBosluk12),
                       Expanded(
                         child: Text('$indirilenSayi / 114 sure indirildi · ${_mb(_boyut)} kullanılıyor'),
@@ -223,7 +223,7 @@ class _SesKutuphanesiEkraniState extends State<SesKutuphanesiEkrani> {
       ]);
     } else if (indirildi) {
       sag = Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(AppIkonlari.tamam, color: kYesil),
+        const Icon(AppIkonlari.tamam),
         IconButton(
           tooltip: 'Sil',
           onPressed: () => _sil(s),

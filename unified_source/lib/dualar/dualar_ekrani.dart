@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../ortak/uygulama.dart';
 import '../hafizlik/quran_veri.dart';
 import '../ortak/tema.dart';
 import '../ortak/mushaf.dart';
@@ -167,11 +168,11 @@ class _DualarEkraniState extends State<DualarEkrani> {
         future: _ayetler,
         builder: (context, snap) {
           final tumu = _icerikler(snap.data ?? {});
-          final q = _arama.text.trim().toLowerCase();
+          final q = aramaMetni(_arama.text);
           final secilen = tumu.where((d) =>
               (_kategori == 'Tümü' || (_kategori == 'Favorilerim'
                 ? _favoriler.contains(d.id) : d.kategori == _kategori)) &&
-              (q.isEmpty || '${d.ad} ${d.kaynak} ${d.anlam}'.toLowerCase().contains(q))).toList();
+              (q.isEmpty || aramaMetni('${d.ad} ${d.kaynak} ${d.anlam}').contains(q))).toList();
           return CustomScrollView(slivers: [
             SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

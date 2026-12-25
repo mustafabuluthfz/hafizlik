@@ -9,6 +9,7 @@ class BildirimServisi {
   static final FlutterLocalNotificationsPlugin _eklenti =
       FlutterLocalNotificationsPlugin();
 
+  static const int planGunu = 14;
   static const String _namazKanal = 'namaz_vakitleri';
   static const String _hatirlatmaKanal = 'okuma_hatirlatma';
 
@@ -26,7 +27,8 @@ class BildirimServisi {
     return (await android?.requestNotificationsPermission()) ?? false;
   }
 
-  /// Önceki bildirimleri temizler, 7 günlük yeni plan kurar.
+  /// Önceki bildirimleri temizler, yeni plan kurar. Ezber hatırlatması her gün
+  /// kendiliğinden yinelenir.
   static Future<void> planla({
     required List<MapEntry<String, DateTime>> namazVakitleri,
     TimeOfDay? hatirlatma,
@@ -44,24 +46,26 @@ class BildirimServisi {
     }
 
     if (hatirlatma != null) {
-      for (var g = 0; g < 7; g++) {
-        final zaman = DateTime(simdi.year, simdi.month, simdi.day + g,
+      var zaman = DateTime(simdi.year, simdi.month, simdi.day,
+          hatirlatma.hour, hatirlatma.minute);
+      if (!zaman.isAfter(simdi)) {
+        zaman = DateTime(simdi.year, simdi.month, simdi.day + 1,
             hatirlatma.hour, hatirlatma.minute);
-        if (zaman.isAfter(simdi)) {
-          await _zamanla(
-              5000 + g,
-              'Hafızlık hatırlatması',
-              'Bugünkü sayfanızı okumayı unutmayın',
-              zaman,
-              _hatirlatmaKanal,
-              'Okuma hatırlatması');
-        }
       }
+      await _zamanla(
+          5000,
+          'Hafızlık hatırlatması',
+          'Bugünkü sayfanızı okumayı unutmayın',
+          zaman,
+          _hatirlatmaKanal,
+          'Okuma hatırlatması',
+          herGun: true);
     }
   }
 
   static Future<void> _zamanla(int id, String baslik, String govde,
-      DateTime zaman, String kanal, String kanalAdi) async {
+      DateTime zaman, String kanal, String kanalAdi,
+      {bool herGun = false}) async {
     await _eklenti.zonedSchedule(
       id,
       baslik,
@@ -78,6 +82,7 @@ class BildirimServisi {
       androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       uiLocalNotificationDateInterpretation:
           UILocalNotificationDateInterpretation.absoluteTime,
+      matchDateTimeComponents: herGun ? DateTimeComponents.time : null,
     );
   }
 }

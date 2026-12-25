@@ -239,7 +239,7 @@ class _BulmacaEkraniState extends State<BulmacaEkrani> {
     return Text(
       metin,
       textAlign: TextAlign.center,
-      style: TextStyle(fontSize: 12, color: Colors.brown.shade700),
+      style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
   }
 

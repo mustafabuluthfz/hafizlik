@@ -1,631 +1,1236 @@
 import 'dart:async';
-import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../bulmaca/sureler.dart';
 import '../hafizlik/bugunku_sayfa.dart';
-import '../ortak/ilerleme_depo.dart';
 import '../hafizlik/hafizlik_sira.dart';
 import '../hafizlik/quran_veri.dart';
+import '../ortak/ekran_acik.dart';
+import '../ortak/ilerleme_depo.dart';
 import '../ortak/mushaf.dart';
+import '../ortak/tema.dart';
 import 'ders_ekrani.dart';
-import 'fonem_motoru/engine/recitation.dart';
-import 'fonem_motoru/engine/recitation_session.dart';
-import 'fonem_motoru/engine/quran_reference.dart';
-import 'fonem_motoru/engine/tasmee_error_kind.dart';
-import 'fonem_motoru/engine/models/recitation_result.dart';
 import 'fonem_motoru/core/services/tasmee_reference_store.dart';
+import 'fonem_motoru/engine/quran_reference.dart';
+import 'fonem_motoru/engine/quran_units.dart';
+import 'takip/ders_kaydi.dart';
+import 'takip/tilavet_hizalayici.dart';
+import 'takip/tilavet_motoru.dart';
 
-/// Interprets actual acoustic phoneme differences, never inferred tashkeel
-/// from the consonant-only transcript. Results are educational suggestions.
-String fonemHarekeAdi(String? s) {
-  if (s == null || s.isEmpty) return 'Algılanmadı';
-  final names = <String>[
-    if (s.contains('\u0651')) 'Şedde',
-    if (s.contains('\u0652')) 'Sükûn',
-    if (s.contains('\u064e')) 'Üstün',
-    if (s.contains('\u0650')) 'Esre',
-    if (s.contains('\u064f')) 'Ötre',
-  ];
-  return names.isEmpty ? 'Kısa ünlü işareti yok' : names.join(' / ');
-}
+enum _Asama { yukleniyor, hazir, aciliyor, dinliyor, degerlendiriyor, sonuc }
 
-String tecvidAdi(TajweedRule rule) {
-  final s = ('${rule.nameEn} ${rule.nameAr}').toLowerCase();
-  if (s.contains('shadd') || s.contains('geminat') || s.contains('شدة') || s.contains('شدّة')) return 'Şedde';
-  if (s.contains('ghunn') || s.contains('غنة')) return 'Gunne';
-  if (s.contains('qalqal') || s.contains('قلقلة')) return 'Kalkale';
-  if (s.contains('ikhf') || s.contains('إخفاء')) return 'İhfâ';
-  if (s.contains('idgh') || s.contains('إدغام')) return 'İdgam';
-  if (s.contains('iqlab') || s.contains('إقلاب')) return 'İklâb';
-  if (s.contains('madd') || s.contains('مد')) return 'Med / uzatma';
-  return rule.nameAr.isNotEmpty ? rule.nameAr : rule.nameEn;
-}
-
-String fonemHataAdi(RecitationError e) {
-  if (e.errorType == 'tashkeel') return 'Hareke: ${fonemHarekeAdi(e.expectedPh)}';
-  if (e.errorType == 'tajweed') {
-    final rules = <TajweedRule>[
-      ...e.missingTajweedRules, ...e.replacedTajweedRules,
-      ...e.insertedTajweedRules, ...e.refTajweedRules,
-    ];
-    final names = rules.map(tecvidAdi).where((x) => x.isNotEmpty).toSet();
-    return names.isEmpty ? 'Tecvid / fonem farkı' : names.join(' · ');
-  }
-  return 'Harf / telaffuz farkı';
-}
-
-// Conservative guard: a literal consonant absent from the displayed word
-// cannot safely be attributed to that word. Leave such results ungraded.
-bool fonemKelimeUyumlu(String word, String? expected) {
-  if (expected == null || expected.isEmpty) return true;
-  String letters(String s) => s
-      .replaceAll(RegExp('[أإآٱ]'), 'ا')
-      .replaceAll('ى', 'ي')
-      .replaceAll('ؤ', 'و')
-      .replaceAll('ئ', 'ي')
-      .replaceAll(RegExp(r'[^\u0621-\u063A\u0641-\u064A]'), '');
-  final ref = letters(expected);
-  final target = letters(word);
-  // Only check simple literal consonants; multi-symbol and contextual
-  // tajweed phonemes require the engine's own reference mapping.
-  return ref.length != 1 || 'اويهةء'.contains(ref) || target.contains(ref);
-}
-
+/// Ders Dinlet: seçilen sayfayı ezberden dinler, okunan yeri takip eder ve
+/// farkları kelime kelime gösterir. Bütün işlem telefonda yapılır.
 class FonemDersEkrani extends StatefulWidget {
-  const FonemDersEkrani({super.key});
+  final int? ilkSayfa;
+
+  /// Testlerde gerçek mikrofon yerine sahte motor vermek için.
+  final TilavetMotoru Function()? motorKur;
+  const FonemDersEkrani({super.key, this.ilkSayfa, this.motorKur});
+
   @override
   State<FonemDersEkrani> createState() => _FonemDersEkraniState();
 }
 
-class _FonemDersEkraniState extends State<FonemDersEkrani> {
-  static const _modelName = 'zipformer_p_arabic_v3.1.int8.onnx';
-  static const _modelBytes = 72705392;
-  List<Ayet> _ayetler = [];
-  int? _sayfa;
-  int _secili = -1;
-  bool _busy = false;
-  bool _recording = false;
-  bool _ezberModu = true;
-
-  // Hide during preparation, recording and final analysis. Never hide the
-  // completed review, even when the memorization option stays enabled.
-  bool get _metinGizli => _ezberModu && (_recording || _busy);
-  bool _engineReady = false;
-  bool _dersKaydedildi = false;
-  int? _sonrakiSayfa;
-  bool _ekCalisma = false;
-  DateTime? _dersTarihi;
+class _FonemDersEkraniState extends State<FonemDersEkrani>
+    with WidgetsBindingObserver {
+  TilavetMotoru? _motor;
+  _Asama _asama = _Asama.yukleniyor;
   String? _hata;
-  RecitationSession? _session;
-  RecitationResult? _result;
-  int _v = -1, _w = -1;
-  Timer? _takipZamanlayici;
+
+  int _bugunkuSayfa = 0;
+  int _sayfa = 0;
+  List<Ayet> _ayetler = [];
+  int _ilk = 0, _son = 0;
+  bool _ezberModu = true;
+  bool _tamamlandi = false;
+  List<DersKaydi> _gecmis = [];
+
   QuranReferenceRange? _range;
-  final _canli = <(int, int), TasmeeErrorKind>{};
-  final _canliHata = <(int, int), TasmeeWordMistake>{};
-  final _sonHata = <(int, int), List<RecitationError>>{};
-  final _eslesen = <(int, int)>{};
-  final _belirsiz = <(int, int)>{};
+  TilavetHizalayici? _hizalayici;
+  TakipDurumu? _durum;
+  Timer? _sayac;
+  int _saniye = 0;
+  final ValueNotifier<double> _duzey = ValueNotifier(0);
+  DateTime _sonSes = DateTime.now();
+  DateTime _sonBirim = DateTime.now();
+  int _ipucu = 0;
+  int _ipucuSonu = -1;
+  Timer? _ipucuZamani;
+
+  bool get _mesgul =>
+      _asama == _Asama.aciliyor ||
+      _asama == _Asama.dinliyor ||
+      _asama == _Asama.degerlendiriyor;
+  bool get _tumSayfa => _ilk == 0 && _son == _ayetler.length - 1;
 
   @override
   void initState() {
     super.initState();
-    _sayfaYukle();
-  }
-
-  Future<void> _sayfaYukle() async {
-    try {
-      final tarih = DateTime.now();
-      final sayfa = await bugunkuSayfaNo();
-      final ayetler = await QuranVeri.sayfa(sayfa);
-      if (!mounted) return;
-      setState(() { _sayfa = sayfa; _ayetler = ayetler; _dersTarihi = tarih; });
-    } catch (_) {
-      if (mounted) setState(() => _hata = 'Ders sayfası yüklenemedi.');
-    }
-  }
-
-  Future<void> _motorHazirla() async {
-    if (_engineReady) return;
-    final dir = await getApplicationSupportDirectory();
-    final model = File('${dir.path}/$_modelName');
-    if (!await model.exists() || await model.length() != _modelBytes) {
-      final data = await rootBundle.load('assets/quran_lab/$_modelName');
-      if (data.lengthInBytes != _modelBytes) {
-        throw StateError('Fonem model dosyası eksik veya bozuk.');
-      }
-      final part = File('${model.path}.part');
-      await part.writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
-      await part.rename(model.path);
-    }
-    await TasmeeReferenceStore.instance.load();
-    await Recitation.initZipformer(modelPath: model.path);
-    if (!await Recitation.isEngineHealthy()) throw StateError('Fonem motoru açılamadı.');
-    _engineReady = true;
-  }
-
-  List<Ayet> get _hedef => _secili == -1 ? _ayetler : [_ayetler[_secili]];
-
-  Future<void> _baslat() async {
-    if (_busy || _recording || _ayetler.isEmpty) return;
-    setState(() { _busy = true; _hata = null; _result = null; _range = null; _canli.clear(); _canliHata.clear(); _sonHata.clear(); _eslesen.clear(); _belirsiz.clear(); _v = -1; _w = -1; });
-    try {
-      await _motorHazirla();
-      if (!mounted) return;
-      final range = TasmeeReferenceStore.instance.buildRange([
-        for (final a in _hedef) (suraIdx: a.sure, ayaIdx: a.numara),
-      ]);
-      if (range == null) throw StateError('Ayet fonem referansı bulunamadı.');
-      _session?.dispose();
-      final session = Recitation.createSession(range: range);
-      _session = session;
-      setState(() => _range = range);
-      session.onWordDone = (v, w, kind, mistake) {
-        if (!mounted || _session != session || !_recording) return;
-        if (v < 0 || v >= range.verses.length || w < 0 ||
-            w >= range.verses[v].uthmaniWords.length) return;
-        setState(() {
-          if (kind == TasmeeErrorKind.normal && mistake != null &&
-              !fonemKelimeUyumlu(range.verses[v].uthmaniWords[w], mistake.expectedSymbol)) {
-            _canli.remove((v, w));
-            _canliHata.remove((v, w));
-            return;
-          }
-          _canli[(v, w)] = kind;
-          if (mistake == null) {
-            _canliHata.remove((v, w));
-          } else {
-            _canliHata[(v, w)] = mistake;
-          }
-        });
-      };
-      await session.startLive();
-      if (!mounted) return;
-      if (!session.isLive.value) {
-        throw StateError(session.lastError.value.isEmpty ? 'Mikrofon açılamadı.' : session.lastError.value);
-      }
-      setState(() => _recording = true);
-      _takipZamanlayici?.cancel();
-      _takipZamanlayici = Timer.periodic(const Duration(milliseconds: 250), (_) {
-        if (!mounted || !_recording || _session != session) return;
-        final v = session.currentVerseIdx.value;
-        final w = session.currentWordIdx.value;
-        if (v != _v || w != _w) setState(() { _v = v; _w = w; });
-      });
-    } catch (e) {
-      if (mounted) setState(() => _hata = 'Ders başlatılamadı. Mikrofon iznini ve cihaz belleğini kontrol edin.\n$e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<void> _bitir() async {
-    if (!_recording || _busy) return;
-    final session = _session;
-    _takipZamanlayici?.cancel();
-    setState(() { _busy = true; _recording = false; });
-    try {
-      if (session == null) throw StateError('Kayıt oturumu bulunamadı.');
-      await session.stopLive();
-      if (!mounted) return;
-      final sonuc = session.result.value;
-      setState(() {
-        _result = sonuc;
-        _eslesen.clear(); _belirsiz.clear();
-        _sonHata.clear();
-        if (sonuc != null && sonuc.hasMatch && _range != null) {
-          for (final span in sonuc.matchedWordSpans) {
-            _eslesen.add((span.verseIdx, span.wordIdx));
-          }
-          for (final e in sonuc.errors) {
-            if (e.isWordRepeat || e.wordIdx == null) continue;
-            final v = _range!.verses.indexWhere(
-              (a) => a.verseKey == '${e.suraIdx}:${e.ayaIdx}');
-            final w = e.wordIdx!;
-            if (v < 0 || w < 0 || w >= _range!.verses[v].uthmaniWords.length) continue;
-            if (e.errorType == 'normal' && !fonemKelimeUyumlu(_range!.verses[v].uthmaniWords[w], e.expectedPh)) {
-              _belirsiz.add((v, w));
-              continue;
-            }
-            // Do not mark an unaligned word as a definite pronunciation error.
-            if (!_eslesen.contains((v, w))) {
-              _belirsiz.add((v, w));
-              continue;
-            }
-            (_sonHata[(v, w)] ??= []).add(e);
-          }
-        }
-        _canli.clear();
-        _canliHata.clear();
-        if (sonuc == null || !sonuc.hasMatch) {
-          _hata = 'Okuma güvenilir biçimde eşleştirilemedi. Sessiz bir ortamda yeniden deneyin.';
-        }
-      });
-      final range = _range;
-      final tarih = _dersTarihi;
-      if (!_ekCalisma && _ezberModu && _secili == -1 && !_dersKaydedildi &&
-          sonuc != null && sonuc.hasMatch && sonuc.errors.isEmpty &&
-          _belirsiz.isEmpty && range != null && tarih != null &&
-          range.verses.length == _ayetler.length && _ayetler.isNotEmpty &&
-          IlerlemeDepo.gunAnahtari(tarih) == IlerlemeDepo.gunAnahtari(DateTime.now()) &&
-          _sayfa == await bugunkuSayfaNo() &&
-          List.generate(range.verses.length, (v) => v).every((v) =>
-            range.verses[v].verseKey == '${_ayetler[v].sure}:${_ayetler[v].numara}' &&
-            range.verses[v].uthmaniWords.isNotEmpty &&
-            List.generate(range.verses[v].uthmaniWords.length, (w) => w)
-              .every((w) => _eslesen.contains((v, w))))) {
-        await IlerlemeDepo.gunuIsaretle(tarih, true);
-        if (mounted) {
-          setState(() => _dersKaydedildi = true);
-          final index = HafizlikSira.sira.indexOf(_sayfa!);
-          if (index >= 0) {
-            final sonraki = HafizlikSira.sira[(index + 1) % HafizlikSira.dongu];
-            final ayetler = await QuranVeri.sayfa(sonraki);
-            if (mounted && ayetler.isNotEmpty) {
-              setState(() {
-                _sonrakiSayfa = sonraki;
-                _sayfa = sonraki;
-                _ayetler = ayetler;
-                _ekCalisma = true;
-                _secili = -1;
-                _result = null;
-                _range = null;
-                _eslesen.clear();
-                _belirsiz.clear();
-                _sonHata.clear();
-              });
-            }
-          }
-        }
-      }
-    } catch (e) {
-      if (mounted) setState(() => _hata = 'Ses değerlendirmesi tamamlanamadı: $e');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    WidgetsBinding.instance.addObserver(this);
+    _yukle();
   }
 
   @override
   void dispose() {
-    _takipZamanlayici?.cancel();
-    _session?.dispose();
-    Recitation.reset();
+    WidgetsBinding.instance.removeObserver(this);
+    _sayac?.cancel();
+    _ipucuZamani?.cancel();
+    _motor?.kapat();
+    _duzey.dispose();
+    ekraniAcikTut(false);
     super.dispose();
   }
 
-
-  TasmeeErrorKind? _kelimeDurumu(int v, int w) {
-    final key = (v, w);
-    if (_result == null) return _canli[key];
-    final errors = _sonHata[key];
-    if (errors != null && errors.isNotEmpty) {
-      if (errors.any((e) => e.errorType == 'normal')) return TasmeeErrorKind.normal;
-      if (errors.any((e) => e.errorType == 'tashkeel')) return TasmeeErrorKind.tashkeel;
-      return TasmeeErrorKind.tajweed;
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Arka planda mikrofon sessizlik verir; o ana kadarki okumayı koru.
+    if (state == AppLifecycleState.paused && _asama == _Asama.dinliyor) {
+      _bitir(neden: 'Uygulamadan çıkıldığı için ders burada bitirildi.');
     }
-    if (_belirsiz.contains(key)) return null;
-    return _eslesen.contains(key) ? TasmeeErrorKind.correct : null;
   }
 
-  Color _renk(TasmeeErrorKind? kind) => switch (kind) {
-    TasmeeErrorKind.correct => const Color(0xFF16A34A),
-    TasmeeErrorKind.normal => const Color(0xFFDC2626),
-    TasmeeErrorKind.tashkeel => const Color(0xFFEA580C),
-    TasmeeErrorKind.tajweed => const Color(0xFF9333EA),
-    null => Theme.of(context).colorScheme.onSurface,
-  };
+  Future<void> _yukle() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      _ezberModu = p.getBool('ders_ezber_modu') ?? true;
+      _gecmis = await DersKaydi.gecmis();
+      _bugunkuSayfa = await bugunkuSayfaNo();
+      final gunler = await IlerlemeDepo.gunler();
+      _tamamlandi = gunler.contains(IlerlemeDepo.gunAnahtari(DateTime.now()));
+      await _sayfayiAc(widget.ilkSayfa ?? _bugunkuSayfa);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _hata = 'Ders sayfası yüklenemedi.';
+          _asama = _Asama.hazir;
+        });
+      }
+    }
+  }
 
-  String _durumAdi(TasmeeErrorKind? kind) => switch (kind) {
-    TasmeeErrorKind.correct => 'Eşleşti',
-    TasmeeErrorKind.normal => 'Harf / kelime farkı',
-    TasmeeErrorKind.tashkeel => 'Hareke farkı',
-    TasmeeErrorKind.tajweed => 'Tecvid / şedde farkı',
-    null => 'Henüz değerlendirilmedi',
-  };
+  Future<void> _sayfayiAc(int sayfa) async {
+    final ayetler = await QuranVeri.sayfa(sayfa);
+    if (!mounted) return;
+    setState(() {
+      _sayfa = sayfa;
+      _ayetler = ayetler;
+      _ilk = 0;
+      _son = ayetler.length - 1;
+      _hazirDuruma();
+    });
+  }
 
-  Widget _ezberPaneli() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-        child: Column(
-          children: [
-            Icon(Icons.visibility_off_outlined, size: 56,
-              color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 14),
-            if (_recording) const Icon(Icons.mic_rounded, size: 32, color: Color(0xFF0D9488)),
-            if (_busy) const CircularProgressIndicator(),
+  void _hazirDuruma() {
+    _asama = _Asama.hazir;
+    _durum = null;
+    _range = null;
+    _hizalayici = null;
+    _hata = null;
+  }
+
+  TilavetMotoru _motoruKur() {
+    final m = _motor ??= widget.motorKur?.call() ?? TilavetMotoru();
+    m.sesGeldi = _sesGeldi;
+    m.duzeyDegisti = (d) {
+      if (d > .3) _sonSes = DateTime.now();
+      _duzey.value = d;
+    };
+    m.hata = (h) {
+      if (mounted) setState(() => _hata = h);
+    };
+    return m;
+  }
+
+  Future<void> _basla() async {
+    if (_mesgul || _ayetler.isEmpty) return;
+    setState(() {
+      _hazirDuruma();
+      _asama = _Asama.aciliyor;
+    });
+    try {
+      final depo = TasmeeReferenceStore.instance;
+      await depo.load();
+      final range = depo.buildRange([
+        for (final a in _ayetler.sublist(_ilk, _son + 1))
+          (suraIdx: a.sure, ayaIdx: a.numara),
+      ]);
+      if (range == null) throw StateError('Ayet ses bilgisi bulunamadı.');
+      _range = range;
+      _hizalayici = TilavetHizalayici(range: range, lexicon: depo.lexicon!);
+      _durum = _hizalayici!.degerlendir();
+      final motor = _motoruKur();
+      await motor.basla();
+      if (!mounted) return;
+      await ekraniAcikTut(true);
+      _saniye = 0;
+      _ipucu = 0;
+      _ipucuSonu = -1;
+      _sonSes = _sonBirim = DateTime.now();
+      _sayac?.cancel();
+      _sayac = Timer.periodic(const Duration(seconds: 1), (_) => _tik());
+      HapticFeedback.mediumImpact();
+      setState(() => _asama = _Asama.dinliyor);
+    } on MikrofonIzniYok {
+      _baslamaHatasi('Dersi dinleyebilmem için mikrofon izni gerekiyor. '
+          'Telefonun Ayarlar > Uygulamalar bölümünden izin verebilirsiniz.');
+    } catch (e) {
+      _baslamaHatasi('Ders başlatılamadı. Mikrofonu başka bir uygulama '
+          'kullanıyor olabilir; kapatıp tekrar deneyin.\n($e)');
+    }
+  }
+
+  void _baslamaHatasi(String mesaj) {
+    if (!mounted) return;
+    setState(() {
+      _hazirDuruma();
+      _hata = mesaj;
+    });
+  }
+
+  void _tik() {
+    if (!mounted || _asama != _Asama.dinliyor) return;
+    setState(() => _saniye++);
+    // Son kelime okunup susulduysa dersi kendiliğinden bitir.
+    if ((_durum?.sonaUlasti ?? false) &&
+        DateTime.now().difference(_sonBirim).inSeconds >= 4) {
+      _bitir();
+    }
+  }
+
+  void _besle(DuyulanSesler s) {
+    final h = _hizalayici;
+    final sozluk = TasmeeReferenceStore.instance.lexicon?.bySymbol;
+    if (h == null || sozluk == null) return;
+    // Model çıktısı yalnızca sona ekleme yapar.
+    for (var i = h.okunanBirim; i < s.birimler.length; i++) {
+      final u = sozluk[s.birimler[i]];
+      h.ekle(u ?? QuranUnit.parse(s.birimler[i], -1));
+    }
+  }
+
+  void _sesGeldi(DuyulanSesler s) {
+    if (!mounted || _asama != _Asama.dinliyor) return;
+    _besle(s);
+    _sonBirim = DateTime.now();
+    setState(() => _durum = _hizalayici!.degerlendir());
+  }
+
+  Future<void> _bitir({String? neden}) async {
+    if (_asama != _Asama.dinliyor) return;
+    _sayac?.cancel();
+    setState(() => _asama = _Asama.degerlendiriyor);
+    try {
+      final sesler = await _motor!.bitir();
+      if (!mounted) return;
+      _besle(sesler);
+      final d = _hizalayici!.degerlendir(zamanlar: sesler.zamanlar);
+      HapticFeedback.mediumImpact();
+      if (d.okunan == 0) {
+        setState(() {
+          _hazirDuruma();
+          _hata = sesler.birimler.isEmpty
+              ? 'Hiç okuma duyulmadı. Telefonu ağzınıza yaklaştırıp tekrar deneyin.'
+              : 'Okuduğunuz yer seçilen ayetlerle eşleşmedi. '
+                  'Sayfa $_sayfa seçili; doğru sayfada olduğunuzu kontrol edin.';
+        });
+        return;
+      }
+      setState(() {
+        _durum = d;
+        _asama = _Asama.sonuc;
+        _hata = neden;
+      });
+      final gecmis = await DersKaydi.ekle(DersKaydi(
+        tarih: DateTime.now(),
+        sayfa: _sayfa,
+        puan: d.puan,
+        okunan: d.okunan,
+        toplam: d.toplam,
+        ipucu: _ipucu,
+      ));
+      if (mounted) setState(() => _gecmis = gecmis);
+      if (d.gecti && _ezberModu && _tumSayfa && _sayfa == _bugunkuSayfa) {
+        await _dersiTamamla();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _asama = _Asama.sonuc;
+          _hata = 'Son sesler değerlendirilemedi; o ana kadarki sonuç gösteriliyor. ($e)';
+        });
+      }
+    } finally {
+      await ekraniAcikTut(false);
+    }
+  }
+
+  Future<void> _dersiTamamla() async {
+    await IlerlemeDepo.gunuIsaretle(DateTime.now(), true);
+    if (mounted) setState(() => _tamamlandi = true);
+  }
+
+  Future<void> _hocaOnayi() async {
+    final onay = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Ders tamamlandı sayılsın mı?'),
+        content: const Text(
+            'Dersinizi hocanız dinlediyse veya otomatik sonucun yanıldığını '
+            'düşünüyorsanız bugünkü dersi tamamlandı olarak işaretleyebilirsiniz.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Vazgeç')),
+          FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Tamamlandı')),
+        ],
+      ),
+    );
+    if (onay == true) await _dersiTamamla();
+  }
+
+  /// Takılan talebeye sıradaki üç kelimeyi kısa süre gösterir.
+  void _ipucuVer() {
+    final d = _durum;
+    if (d == null || _asama != _Asama.dinliyor) return;
+    _ipucuZamani?.cancel();
+    setState(() {
+      _ipucu++;
+      _ipucuSonu = (d.konum + 3).clamp(0, d.toplam - 1).toInt();
+    });
+    _ipucuZamani = Timer(const Duration(seconds: 5), () {
+      if (mounted) setState(() => _ipucuSonu = -1);
+    });
+  }
+
+  Future<bool> _birakmaOnayi() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Ders bırakılsın mı?'),
+          content: const Text('Okumanız değerlendirilmeden silinir.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(c, false),
+                child: const Text('Derse dön')),
+            FilledButton(
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('Bırak')),
           ],
         ),
-      ),
-    );
-  }
+      ) ??
+      false;
 
-  Widget _renkliMushaf() {
-    final range = _range!;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 10),
-      Wrap(spacing: 12, runSpacing: 6, children: [
-        for (final kind in TasmeeErrorKind.values)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.circle, size: 11, color: _renk(kind)),
-            const SizedBox(width: 5),
-            Text(_durumAdi(kind), style: const TextStyle(fontSize: 12)),
-          ]),
-      ]),
-      const SizedBox(height: 6),
-      const Text('Ayrıntıları görmek için renkli kelimeye dokunun. Canlı sonuçlar ders bitince güncellenir.'),
-      const SizedBox(height: 8),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          for (var v = 0; v < range.verses.length; v++)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Wrap(
-                textDirection: TextDirection.rtl,
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 5, runSpacing: 6,
-                children: [
-                  for (var w = 0; w < range.verses[v].uthmaniWords.length; w++)
-                    _renkliKelime(v, w, range.verses[v].uthmaniWords[w]),
-                  Text('۞ ${range.keyOfVerse(v).ayaIdx}',
-                    textDirection: TextDirection.rtl,
-                    style: const TextStyle(fontSize: 16)),
-                ],
-              ),
-            ),
-        ]),
-      )),
-    ]);
-  }
-
-  Widget _renkliKelime(int v, int w, String word) {
-    final kind = _kelimeDurumu(v, w);
-    final color = _belirsiz.contains((v, w)) ? const Color(0xFF64748B) : _renk(kind);
-    final active = _recording && v == _v && w == _w;
-    return Semantics(
-      button: kind != null || _belirsiz.contains((v, w)),
-      label: '$word, ${_belirsiz.contains((v, w)) ? 'Belirsiz eşleşme' : _durumAdi(kind)}',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(6),
-        onTap: kind == null && !_belirsiz.contains((v, w)) ? null : () => _kelimeAyrinti(v, w, word),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-          decoration: BoxDecoration(
-            color: kind == null && !_belirsiz.contains((v, w)) ? null : color.withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(6),
-            border: active ? Border.all(color: Theme.of(context).colorScheme.primary, width: 2) : null,
-          ),
-          child: Text(word, textDirection: TextDirection.rtl,
-            style: TextStyle(fontFamily: kMushafFontu, fontSize: 27,
-              height: 1.8, color: color)),
-        ),
-      ),
-    );
-  }
-
-  void _kelimeAyrinti(int v, int w, String word) {
-    final kind = _kelimeDurumu(v, w);
-    if (kind == null) {
-      if (_belirsiz.contains((v, w))) {
-        showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-          title: const Text('Belirsiz eşleşme'),
-          content: const Text('Bu kelime güvenilir biçimde eşleştirilemedi. Hata olarak sayılmadı; yeniden okuyun.'),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
-        ));
-      }
-      return;
-    }
-    final key = _range!.keyOfVerse(v);
-    final errors = List<RecitationError>.of(_sonHata[(v, w)] ?? []);
-    final live = _canliHata[(v, w)];
-    showModalBottomSheet<void>(
+  Future<void> _sayfaDegistir() async {
+    final s = await showModalBottomSheet<int>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * .65),
-            child: SingleChildScrollView(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(_durumAdi(kind), style: TextStyle(fontSize: 20,
-                  fontWeight: FontWeight.bold, color: _renk(kind))),
-                Text('Sûre ${key.suraIdx} · Ayet ${key.ayaIdx} · ${w + 1}. kelime'),
-                const SizedBox(height: 12),
-                Text(word, textDirection: TextDirection.rtl, textAlign: TextAlign.center,
-                  style: const TextStyle(fontFamily: kMushafFontu, fontSize: 36)),
-                const SizedBox(height: 12),
-                if (kind == TasmeeErrorKind.correct)
-                  const Text('Model bu kelimede belirgin bir fark bulmadı.'),
-                for (final e in errors) ...[
-                  Text(fonemHataAdi(e), style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text('Beklenen ses: ${e.expectedPh ?? "—"}'),
-                  Text('Algılanan ses: ${e.predictedPh ?? "—"}'),
-                  if (e.errorType == 'tashkeel')
-                    Text('Beklenen: ${fonemHarekeAdi(e.expectedPh)}\nAlgılanan: ${fonemHarekeAdi(e.predictedPh)}'),
-                  if (e.expectedLen != null && e.predictedLen != null)
-                    Text('Uzatma: beklenen ${e.expectedLen}, algılanan ${e.predictedLen} hareke.'),
-                  const Divider(),
-                ],
-                if (errors.isEmpty && live != null) ...[
-                  Text('Beklenen ses: ${live.expectedSymbol ?? "—"}'),
-                  Text('Algılanan ses: ${live.predictedSymbol ?? "—"}'),
-                  if (kind == TasmeeErrorKind.tashkeel)
-                    Text('Beklenen: ${fonemHarekeAdi(live.expectedSymbol)}\nAlgılanan: ${fonemHarekeAdi(live.predictedSymbol)}'),
-                  const Text('Canlı tahmin; ders sonunda kesinleşmeden önce değişebilir.'),
-                ],
-                if (kind != TasmeeErrorKind.correct && errors.isEmpty && live == null)
-                  const Text('Model bir farklılık algıladı ancak ayrıntılı ses bilgisi vermedi.'),
-                const SizedBox(height: 10),
-                const Text('Bu otomatik analizdir; hatalar olası farklılıkları gösterir. Bir Kur’an hocasıyla doğrulayabilirsiniz.', style: TextStyle(fontSize: 12)),
-                const SizedBox(height: 10),
-                FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
-              ],
-            )),
-          ),
-        ),
-      ),
+      showDragHandle: true,
+      builder: (_) => _SayfaSecici(sayfa: _sayfa, bugunku: _bugunkuSayfa),
     );
+    if (s != null) await _sayfayiAc(s);
   }
 
-  Widget _sonucGoster(RecitationResult r) {
-    final errors = _sonHata.values.expand((items) => items).toList();
-    final hareke = errors.where((e) => e.errorType == 'tashkeel').length;
-    final tecvid = errors.where((e) => e.errorType == 'tajweed').length;
-    final harf = errors.length - hareke - tecvid;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 12),
-      Text('Ders değerlendirmesi', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 8),
-      Wrap(spacing: 8, runSpacing: 6, children: [
-        Chip(avatar: const Icon(Icons.spellcheck, size: 18), label: Text('Hareke: $hareke')),
-        Chip(avatar: const Icon(Icons.graphic_eq, size: 18), label: Text('Tecvid: $tecvid')),
-        Chip(avatar: const Icon(Icons.translate, size: 18), label: Text('Harf: $harf')),
-      ]),
-      if (_belirsiz.isNotEmpty)
-        Text('${_belirsiz.length} kelimede ses eşleştirmesi belirsiz; hata olarak sayılmadı.'),
-      if (_range != null) ...[
-        Builder(builder: (context) {
-          final range = _range!;
-          final total = range.verses.fold<int>(0, (n, v) => n + v.uthmaniWords.length);
-          var covered = 0;
-          for (var v = 0; v < range.verses.length; v++) {
-            for (var w = 0; w < range.verses[v].uthmaniWords.length; w++) {
-              if (_eslesen.contains((v, w))) covered++;
-            }
-          }
-          final full = total > 0 && covered == total;
-          final clean = full && r.errors.isEmpty && _belirsiz.isEmpty;
-          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            LinearProgressIndicator(value: total == 0 ? 0.0 : covered / total),
-            const SizedBox(height: 8),
-            Text('Eşleşen kelime: $covered / $total'),
-            Text(clean ? 'Model tüm hedef kelimeleri eşleştirdi ve belirgin fark bulmadı.'
-              : 'Okuma eksik, hatalı veya belirsiz; ders otomatik tamamlanamaz.'),
-          ]);
-        }),
-      ],
-      for (final e in errors)
-        Card(child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(fonemHataAdi(e), style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: e.errorType == 'tajweed' ? Colors.deepPurple : Colors.orange.shade900,
-            )),
-            if (e.suraIdx != null && e.ayaIdx != null)
-              Text('Sûre ${e.suraIdx}, ayet ${e.ayaIdx}${e.wordIdx == null ? "" : " · ${e.wordIdx! + 1}. kelime"}'),
-            if (e.wordText != null)
-              Text(e.wordText!, textDirection: TextDirection.rtl,
-                style: const TextStyle(fontFamily: kMushafFontu, fontSize: 26)),
-            const SizedBox(height: 5),
-            Text('Beklenen ses: ${e.expectedPh ?? "—"} · Algılanan ses: ${e.predictedPh ?? "—"}',
-              style: const TextStyle(fontSize: 14)),
-            if (e.errorType == 'tashkeel')
-              Text('Beklenen: ${fonemHarekeAdi(e.expectedPh)} · Algılanan: ${fonemHarekeAdi(e.predictedPh)}'),
-            if (e.expectedLen != null && e.predictedLen != null)
-              Text('Uzatma: beklenen ${e.expectedLen}, algılanan ${e.predictedLen} hareke.'),
-            const Text('Olası fark — tekrar okuyarak veya hocanızla kontrol edin.', style: TextStyle(fontSize: 12)),
-          ]),
-        )),
-    ]);
+  /// Hatalı ilk ve son ayet arasını yeni ders olarak seçer.
+  void _hatalariCalis() {
+    final d = _durum, r = _range;
+    if (d == null || r == null) return;
+    var ilk = -1, son = -1;
+    for (var i = 0; i < d.kelimeler.length; i++) {
+      if (d.kelimeler[i].durum == KelimeSonucu.dogru) continue;
+      final v = r.wordSpans[i].verseIdx;
+      if (ilk < 0) ilk = v;
+      son = v;
+    }
+    if (ilk < 0) return;
+    setState(() {
+      final taban = _ilk;
+      _hazirDuruma();
+      _ilk = taban + ilk;
+      _son = taban + son;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: !_busy && !_recording,
+      canPop: !_mesgul,
+      onPopInvoked: (cikti) async {
+        if (cikti || _asama != _Asama.dinliyor) return;
+        final gezgin = Navigator.of(context);
+        if (await _birakmaOnayi() && mounted) gezgin.pop();
+      },
       child: Scaffold(
-        appBar: AppBar(title: Text(_sayfa == null ? 'Ders Dinlet' : 'Ders Dinlet · Sayfa $_sayfa')),
-        body: _sayfa == null && _hata == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              if (!_metinGizli) Text('Hareke ve Tecvid Analizi', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              if (!_metinGizli) const Text('Üstün, esre, ötre, şedde ve modelin desteklediği tecvid özellikleri, sesin fonemleri üzerinden incelenir. Ses cihazda işlenir.'),
-              const SizedBox(height: 8),
-              if (!_metinGizli) const Text('Hafs rivayeti esas alınır. Otomatik değerlendirme yanılabilir; özellikle vakıf, med seçenekleri ve çocuk okuyuşlarında bir Kur’an hocasının değerlendirmesinin yerini tutmaz.'),
-              const SizedBox(height: 12),
-              if (!_metinGizli && _ayetler.isNotEmpty)
-                DropdownButtonFormField<int>(
-                  value: _secili,
-                  decoration: const InputDecoration(labelText: 'Ders kapsamı'),
-                  items: [
-                    DropdownMenuItem(value: -1, child: Text(_ekCalisma ? 'Ek çalışma sayfasının tamamı' : 'Bugünkü sayfanın tamamı')),
-                    for (var i = 0; i < _ayetler.length; i++)
-                      DropdownMenuItem(value: i, child: Text('Sûre ${_ayetler[i].sure}, ayet ${_ayetler[i].numara}')),
-                  ],
-                  onChanged: _busy || _recording ? null : (i) {
-                    if (i != null) setState(() { _secili = i; _result = null; _range = null; _canli.clear(); _canliHata.clear(); _sonHata.clear(); _eslesen.clear(); _belirsiz.clear(); _hata = null; });
-                  },
-                ),
-              const SizedBox(height: 8),
-              if (!_metinGizli && _ayetler.isNotEmpty)
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  secondary: Icon(_ezberModu ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                  title: const Text('Ezber modu · Sayfayı gizle'),
-                  subtitle: Text(_ezberModu
-                    ? 'Okurken metin gizlenir, ders sonunda açılır.'
-                    : 'Okurken renkli kelime takibi gösterilir.'),
-                  value: _ezberModu,
-                  onChanged: _busy || _recording ? null : (v) => setState(() => _ezberModu = v),
-                ),
-              const SizedBox(height: 12),
-              if (_busy && !_metinGizli) ...[
-                const LinearProgressIndicator(),
-                const SizedBox(height: 8),
-                const Text('Model hazırlanıyor veya ses değerlendiriliyor…'),
-              ],
-              if (_recording && !_ezberModu) ...[
-                Text(_ezberModu ? 'Ezberden okuyun. Ders kaydediliyor.' : 'Okuyun. Ders kaydediliyor.'),
-                if (_v >= 0 && _v < _hedef.length)
-                  Text('Takip: Sûre ${_hedef[_v].sure}, ayet ${_hedef[_v].numara} · Kelime ${_w + 1}'),
-              ],
-              if (_hata != null) Text(_hata!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              if (_metinGizli)
-                _ezberPaneli()
-              else if (_range != null)
-                _renkliMushaf()
-              else if (!_recording && _ayetler.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: MushafSayfaGorunumu(ayetler: _hedef),
-                ),
-              if (!_metinGizli && _result != null && _result!.hasMatch) _sonucGoster(_result!),
-              if (!_metinGizli && _dersKaydedildi) ListTile(leading: const Icon(Icons.verified_rounded), title: const Text('Bugünkü ders tamamlandı'), subtitle: Text(_sonrakiSayfa == null ? 'İlerlemen kaydedildi.' : 'İlerlemen kaydedildi. Sıradaki sayfa $_sonrakiSayfa açıldı. Ek çalışma; gelecek günün kaydı değişmez.')),
-              const SizedBox(height: 12),
-              if (!_busy && !_recording)
-                OutlinedButton(
-                  onPressed: () {
-                    _session?.dispose();
-                    _session = null;
-                    Recitation.reset();
-                    _engineReady = false;
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => const DersEkrani()));
-                  },
-                  child: const Text('Temel kelime kontrolü'),
-                ),
-              const SizedBox(height: 4),
+        appBar: AppBar(
+          title: const Text('Ders Dinlet'),
+          actions: [
+            if (!_mesgul)
+              PopupMenuButton<int>(
+                tooltip: 'Diğer seçenekler',
+                onSelected: (_) async {
+                  await _motor?.kapat();
+                  _motor = null;
+                  if (!context.mounted) return;
+                  Navigator.push(context,
+                      MaterialPageRoute(builder: (_) => const DersEkrani()));
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: 0, child: Text('Temel kelime kontrolü')),
+                ],
+              ),
+          ],
+        ),
+        body: switch (_asama) {
+          _Asama.yukleniyor => const Center(child: CircularProgressIndicator()),
+          _Asama.hazir => _hazirlik(),
+          _Asama.aciliyor => const _Bekleme(
+              baslik: 'Ders hazırlanıyor',
+              aciklama: 'İlk açılışta ses modeli telefona yerleştirilir; '
+                  'bu birkaç saniye sürebilir.'),
+          _Asama.dinliyor => _dinleme(),
+          _Asama.degerlendiriyor => const _Bekleme(
+              baslik: 'Okumanız değerlendiriliyor',
+              aciklama: 'Son kelimeler de dinleniyor.'),
+          _Asama.sonuc => _sonucGorunumu(),
+        },
+        bottomNavigationBar: _altCubuk(),
+      ),
+    );
+  }
 
+  Widget? _altCubuk() {
+    if (_asama == _Asama.yukleniyor ||
+        _asama == _Asama.aciliyor ||
+        _asama == _Asama.degerlendiriyor ||
+        _ayetler.isEmpty) {
+      return null;
+    }
+    final cs = Theme.of(context).colorScheme;
+    return SafeArea(
+      minimum: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+      child: switch (_asama) {
+        _Asama.dinliyor => Row(children: [
+            if (_ezberModu) ...[
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _ipucuVer,
+                  style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(56)),
+                  icon: const Icon(Icons.lightbulb_outline_rounded),
+                  label: const Text('İpucu'),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              flex: 2,
+              child: FilledButton.icon(
+                onPressed: _bitir,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(56),
+                  backgroundColor: cs.error,
+                  foregroundColor: cs.onError,
+                ),
+                icon: const Icon(Icons.stop_rounded),
+                label: const Text('Dersi bitir'),
+              ),
+            ),
+          ]),
+        _Asama.sonuc => Row(children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => setState(_hazirDuruma),
+                style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56)),
+                child: const Text('Ders seçimi'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _basla,
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56)),
+                icon: const Icon(Icons.mic_rounded),
+                label: const Text('Tekrar oku'),
+              ),
+            ),
+          ]),
+        _ => FilledButton.icon(
+            onPressed: _basla,
+            style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(56)),
+            icon: const Icon(Icons.mic_rounded),
+            label: const Text('Okumaya başla'),
+          ),
+      },
+    );
+  }
+
+  // ── Hazırlık ────────────────────────────────────────────────
+
+  Widget _hazirlik() {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    if (_ayetler.isEmpty) {
+      return Center(child: Text(_hata ?? 'Ders sayfası yüklenemedi.'));
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        if (_hata != null) _Uyari(metin: _hata!),
+        Card(
+          child: Column(children: [
+            ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              leading: _SayfaRozeti(sayfa: _sayfa),
+              title: Text(
+                  _sayfa == _bugunkuSayfa ? 'Bugünkü ders' : 'Seçilen sayfa',
+                  style: t.titleMedium),
+              subtitle: Text(_sayfa == _bugunkuSayfa && _tamamlandi
+                  ? '${HafizlikSira.cuzOf(_sayfa)}. cüz · bugün tamamlandı'
+                  : '${HafizlikSira.cuzOf(_sayfa)}. cüz · '
+                      '${sureler[_ayetler.first.sure - 1].trAd}'),
+              trailing: TextButton(
+                  onPressed: _sayfaDegistir, child: const Text('Değiştir')),
+            ),
+            const Divider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+              child: Row(children: [
+                Expanded(child: _ayetSecimi('İlk ayet', _ilk, 0, (v) {
+                  _ilk = v;
+                  if (_son < v) _son = v;
+                })),
+                const SizedBox(width: 12),
+                Expanded(child: _ayetSecimi('Son ayet', _son, _ilk, (v) {
+                  _son = v;
+                })),
+              ]),
+            ),
+            SwitchListTile(
+              title: const Text('Ezberden okuyacağım'),
+              subtitle: Text(_ezberModu
+                  ? 'Okurken sayfa gizlenir, sonunda açılır.'
+                  : 'Okurken sayfa açık kalır, kelimeler renklenir.'),
+              value: _ezberModu,
+              onChanged: (v) async {
+                setState(() => _ezberModu = v);
+                final p = await SharedPreferences.getInstance();
+                await p.setBool('ders_ezber_modu', v);
+              },
+            ),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        MushafSayfaGorunumu(ayetler: _ayetler.sublist(_ilk, _son + 1)),
+        if (_gecmis.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Text('Son dersler', style: t.titleMedium),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(children: [
+              for (final k in _gecmis.take(5))
+                ListTile(
+                  title: Text('Sayfa ${k.sayfa}'),
+                  subtitle: Text('${k.tarih.day}.${k.tarih.month}.${k.tarih.year}'
+                      ' · ${k.okunan}/${k.toplam} kelime'
+                      '${k.ipucu > 0 ? ' · ${k.ipucu} ipucu' : ''}'),
+                  trailing: Text('${k.puan}',
+                      style: t.titleLarge?.copyWith(color: cs.primary)),
+                  onTap: () => _sayfayiAc(k.sayfa),
+                ),
             ]),
-        bottomNavigationBar: SafeArea(
-          minimum: const EdgeInsets.all(16),
-          child: FilledButton.icon(
-            onPressed: _busy || _ayetler.isEmpty ? null : (_recording ? _bitir : _baslat),
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), backgroundColor: _recording ? const Color(0xFFB91C1C) : const Color(0xFF0F766E), foregroundColor: Colors.white),
-            icon: Icon(_recording ? Icons.stop_circle_rounded : Icons.mic_rounded),
-            label: Text(_recording ? 'Dersi bitir' : 'Ders Dinlet'),
+          ),
+        ],
+        const SizedBox(height: 16),
+        Text(
+          'Eûzü-besmele ile başlayabilir, takılınca geri dönüp tekrar edebilirsiniz. '
+          'Ses telefonunuzdan çıkmaz. Sonuç yardımcı bir değerlendirmedir, '
+          'hocanızın dinlemesinin yerini tutmaz.',
+          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
+        ),
+      ],
+    );
+  }
+
+  Widget _ayetSecimi(
+      String ad, int deger, int enAz, void Function(int) degisti) {
+    final tekSure = _ayetler.first.sure == _ayetler.last.sure;
+    return DropdownButtonFormField<int>(
+      key: ValueKey('$ad-$_sayfa-$enAz-$deger'),
+      value: deger,
+      isExpanded: true,
+      decoration: InputDecoration(labelText: ad),
+      items: [
+        for (var i = enAz; i < _ayetler.length; i++)
+          DropdownMenuItem(
+            value: i,
+            child: Text(
+              tekSure
+                  ? '${_ayetler[i].numara}. ayet'
+                  : '${sureler[_ayetler[i].sure - 1].trAd} ${_ayetler[i].numara}',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+      ],
+      onChanged: (v) {
+        if (v != null) setState(() => degisti(v));
+      },
+    );
+  }
+
+  // ── Dinleme ─────────────────────────────────────────────────
+
+  String get _dinlemeMesaji {
+    final simdi = DateTime.now();
+    final d = _durum;
+    if (simdi.difference(_sonSes).inSeconds >= 6) {
+      return 'Ses gelmiyor. Telefonu biraz yaklaştırın.';
+    }
+    if (d == null || d.okunan == 0) return 'Sizi dinliyorum…';
+    if (d.sonaUlasti) return 'Sona geldiniz, ders birazdan bitecek.';
+    if (simdi.difference(_sonBirim).inSeconds >= 8) {
+      return _ezberModu
+          ? 'Takıldıysanız “İpucu”na dokunun veya birkaç kelime geriden alın.'
+          : 'Kaldığınız yerden devam edebilirsiniz.';
+    }
+    return 'Okumanızı takip ediyorum';
+  }
+
+  Widget _dinleme() {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final d = _durum!;
+    final sure =
+        '${_saniye ~/ 60}:${(_saniye % 60).toString().padLeft(2, '0')}';
+    final ust = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      child: Column(children: [
+        Row(children: [
+          Expanded(
+            child: Text('${d.okunan} / ${d.toplam} kelime',
+                style: t.titleMedium),
+          ),
+          Text(sure,
+              style: t.titleMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+        ]),
+        const SizedBox(height: 8),
+        LinearProgressIndicator(
+          value: d.toplam == 0 ? 0 : (d.konum + 1) / d.toplam,
+          minHeight: 6,
+          borderRadius: BorderRadius.circular(3),
+        ),
+        if (_hata != null)
+          Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: _Uyari(metin: _hata!)),
+      ]),
+    );
+    if (!_ezberModu) {
+      return Column(children: [
+        ust,
+        SizedBox(height: 36, child: _SesDalgasi(duzey: _duzey, kucuk: true)),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Text(_dinlemeMesaji,
+              textAlign: TextAlign.center,
+              style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: _RenkliSayfa(range: _range!, durum: d, canli: true),
+          ),
+        ),
+      ]);
+    }
+    return Column(children: [
+      ust,
+      Expanded(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 120, child: _SesDalgasi(duzey: _duzey)),
+              const SizedBox(height: 24),
+              Text(_dinlemeMesaji,
+                  textAlign: TextAlign.center, style: t.titleMedium),
+              const SizedBox(height: 24),
+              SizedBox(
+                height: 84,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: _ipucuSonu < 0
+                      ? const SizedBox.shrink()
+                      : Text(
+                          _kelimeler(d.konum + 1, _ipucuSonu),
+                          key: ValueKey('$_ipucu'),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontFamily: kMushafFontu,
+                              fontSize: 32,
+                              height: 1.9,
+                              color: cs.primary),
+                        ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    ]);
+  }
+
+  String _kelimeler(int ilk, int son) {
+    final r = _range!;
+    return [
+      for (var i = ilk; i <= son && i < r.wordSpans.length; i++)
+        r.verses[r.wordSpans[i].verseIdx].uthmaniWords[r.wordSpans[i].wordIdx],
+    ].join(' ');
+  }
+
+  // ── Sonuç ───────────────────────────────────────────────────
+
+  Widget _sonucGorunumu() {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
+    final d = _durum!;
+    final r = _range!;
+    final kalan = d.say(KelimeSonucu.bekliyor);
+    final hatalar = [
+      for (var i = 0; i < d.kelimeler.length; i++)
+        if (d.kelimeler[i].durum != KelimeSonucu.dogru &&
+            d.kelimeler[i].durum != KelimeSonucu.bekliyor)
+          i,
+    ];
+    final baslik = d.gecti
+        ? 'Maşallah, güzel okudunuz'
+        : kalan > d.toplam * .3
+            ? 'Bir bölüm okunmadı'
+            : 'Biraz daha tekrar gerekiyor';
+    final bugunkuDers = _sayfa == _bugunkuSayfa;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      children: [
+        if (_hata != null) _Uyari(metin: _hata!),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(children: [
+              Row(children: [
+                SizedBox(
+                  width: 84,
+                  height: 84,
+                  child: Stack(alignment: Alignment.center, children: [
+                    SizedBox.expand(
+                      child: CircularProgressIndicator(
+                        value: d.puan / 100,
+                        strokeWidth: 8,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: cs.primaryContainer,
+                      ),
+                    ),
+                    Text('${d.puan}', style: t.headlineSmall),
+                  ]),
+                ),
+                const SizedBox(width: 20),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(baslik, style: t.titleLarge),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${d.toplam} kelimenin ${d.okunan} tanesi okundu'
+                        '${_ipucu > 0 ? ', $_ipucu ipucu' : ''}',
+                        style: t.bodyMedium
+                            ?.copyWith(color: cs.onSurfaceVariant),
+                      ),
+                    ],
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 16),
+              Wrap(spacing: 16, runSpacing: 8, children: [
+                for (final s in KelimeSonucu.values)
+                  if (d.say(s) > 0) _Gosterge(durum: s, sayi: d.say(s)),
+              ]),
+              if (bugunkuDers) ...[
+                const Divider(height: 32),
+                if (_tamamlandi)
+                  Row(children: [
+                    Icon(Icons.verified_rounded, color: cs.primary),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Bugünkü ders tamamlandı')),
+                  ])
+                else
+                  Row(children: [
+                    const Expanded(
+                        child: Text('Bugünkü ders henüz tamamlanmadı')),
+                    TextButton(
+                        onPressed: _hocaOnayi,
+                        child: const Text('Tamamlandı say')),
+                  ]),
+              ],
+            ]),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text('Ayrıntı için renkli kelimeye dokunun.',
+            style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        _RenkliSayfa(range: r, durum: d, dokunuldu: _kelimeAyrintisi),
+        if (hatalar.isNotEmpty) ...[
+          const SizedBox(height: 24),
+          Row(children: [
+            Expanded(child: Text('Çalışılacak yerler', style: t.titleMedium)),
+            TextButton(
+                onPressed: _hatalariCalis, child: const Text('Bu bölümü çalış')),
+          ]),
+          const SizedBox(height: 4),
+          Card(
+            child: Column(children: [
+              for (final i in hatalar.take(30))
+                ListTile(
+                  leading: Icon(_simge(d.kelimeler[i].durum),
+                      color: _renk(context, d.kelimeler[i].durum)),
+                  title: Text(_kelimeler(i, i),
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.right,
+                      style: const TextStyle(
+                          fontFamily: kMushafFontu, fontSize: 24)),
+                  subtitle: Text(_kisaAciklama(i)),
+                  onTap: () => _kelimeAyrintisi(i),
+                ),
+            ]),
+          ),
+          if (hatalar.length > 30)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('ve ${hatalar.length - 30} kelime daha',
+                  style: t.bodySmall),
+            ),
+        ],
+      ],
+    );
+  }
+
+  String _yer(int i) {
+    final k = _range!.keyOfVerse(_range!.wordSpans[i].verseIdx);
+    return '${sureler[k.suraIdx - 1].trAd}, ${k.ayaIdx}. ayet';
+  }
+
+  String _kisaAciklama(int i) {
+    final k = _durum!.kelimeler[i];
+    final f = k.farklar.where((f) => f.tur == k.durum);
+    return '${_yer(i)} · ${f.isEmpty ? _ad(k.durum) : f.first.aciklama}';
+  }
+
+  void _kelimeAyrintisi(int i) {
+    final k = _durum!.kelimeler[i];
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) {
+        final t = Theme.of(c).textTheme;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_kelimeler(i, i),
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontFamily: kMushafFontu, fontSize: 40, height: 1.8)),
+                Text(_yer(i), textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                Text(_ad(k.durum),
+                    style: t.titleMedium
+                        ?.copyWith(color: _renk(c, k.durum))),
+                const SizedBox(height: 8),
+                if (k.durum == KelimeSonucu.dogru)
+                  const Text('Bu kelimede belirgin bir fark duyulmadı.'),
+                if (k.durum == KelimeSonucu.atlandi)
+                  const Text('Önceki ve sonraki kelimeler duyuldu ama bu '
+                      'kelime duyulmadı ya da anlaşılamadı.'),
+                for (final f in k.farklar)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(_simge(f.tur), color: _renk(c, f.tur)),
+                    title: Text(f.aciklama),
+                    subtitle: Text([
+                      if (f.beklenen.isNotEmpty) 'Beklenen: ${f.beklenen}',
+                      if (f.algilanan.isNotEmpty) 'Duyulan: ${f.algilanan}',
+                    ].join('   ')),
+                  ),
+                if (k.farklar.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                        'Otomatik değerlendirme yanılabilir. Emin olmak için '
+                        'kelimeyi tekrar okuyun veya hocanıza sorun.',
+                        style: t.bodySmall),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+String _ad(KelimeSonucu s) => switch (s) {
+      KelimeSonucu.dogru => 'Doğru',
+      KelimeSonucu.harf => 'Harf farkı',
+      KelimeSonucu.hareke => 'Hareke farkı',
+      KelimeSonucu.tecvid => 'Tecvid farkı',
+      KelimeSonucu.atlandi => 'Duyulmadı',
+      KelimeSonucu.bekliyor => 'Okunmadı',
+    };
+
+IconData _simge(KelimeSonucu s) => switch (s) {
+      KelimeSonucu.dogru => Icons.check_circle_rounded,
+      KelimeSonucu.harf => Icons.cancel_rounded,
+      KelimeSonucu.hareke => Icons.change_circle_rounded,
+      KelimeSonucu.tecvid => Icons.graphic_eq_rounded,
+      KelimeSonucu.atlandi => Icons.help_rounded,
+      KelimeSonucu.bekliyor => Icons.circle_outlined,
+    };
+
+Color _renk(BuildContext context, KelimeSonucu s) {
+  final koyu = Theme.of(context).brightness == Brightness.dark;
+  return switch (s) {
+    KelimeSonucu.dogru =>
+      koyu ? const Color(0xFF6FD39B) : const Color(0xFF1B7F4B),
+    KelimeSonucu.harf =>
+      koyu ? const Color(0xFFFF9A91) : const Color(0xFFC0352B),
+    KelimeSonucu.hareke =>
+      koyu ? const Color(0xFFFFB871) : const Color(0xFFB45309),
+    KelimeSonucu.tecvid =>
+      koyu ? const Color(0xFFCDB0FF) : const Color(0xFF7446B8),
+    KelimeSonucu.atlandi =>
+      koyu ? const Color(0xFF9FB4C7) : const Color(0xFF55697B),
+    KelimeSonucu.bekliyor => Theme.of(context).colorScheme.onSurface,
+  };
+}
+
+/// Kelimeleri sonuç renkleriyle gösteren sayfa.
+class _RenkliSayfa extends StatelessWidget {
+  final QuranReferenceRange range;
+  final TakipDurumu durum;
+  final bool canli;
+  final void Function(int)? dokunuldu;
+
+  const _RenkliSayfa(
+      {required this.range,
+      required this.durum,
+      this.canli = false,
+      this.dokunuldu});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final ayetler = <int, List<int>>{};
+    for (var i = 0; i < range.wordSpans.length; i++) {
+      (ayetler[range.wordSpans[i].verseIdx] ??= []).add(i);
+    }
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: ValueListenableBuilder<double>(
+          valueListenable: kMushafYaziBoyutu,
+          builder: (context, boyut, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final e in ayetler.entries)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Wrap(
+                    textDirection: TextDirection.rtl,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 2,
+                    runSpacing: 2,
+                    children: [
+                      for (final i in e.value) _kelime(context, i, boyut),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          '﴿${arapcaRakam(range.keyOfVerse(e.key).ayaIdx)}﴾',
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(
+                              fontFamily: kMushafFontu,
+                              fontSize: boyut * .8,
+                              color: cs.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
         ),
       ),
     );
   }
+
+  Widget _kelime(BuildContext context, int i, double boyut) {
+    final s = durum.kelimeler[i].durum;
+    final span = range.wordSpans[i];
+    final metin = range.verses[span.verseIdx].uthmaniWords[span.wordIdx];
+    final renk = _renk(context, s);
+    final belirgin = s != KelimeSonucu.bekliyor && s != KelimeSonucu.dogru;
+    final siradaki = canli && i == durum.konum + 1;
+    return Semantics(
+      label: '$metin, ${_ad(s)}',
+      button: dokunuldu != null,
+      excludeSemantics: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: dokunuldu == null || s == KelimeSonucu.bekliyor
+            ? null
+            : () => dokunuldu!(i),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          decoration: BoxDecoration(
+            color: siradaki
+                ? Theme.of(context).colorScheme.primaryContainer
+                : belirgin
+                    ? renk.withOpacity(.14)
+                    : null,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(metin,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                  fontFamily: kMushafFontu,
+                  fontSize: boyut,
+                  height: 1.9,
+                  color: renk)),
+        ),
+      ),
+    );
+  }
+}
+
+/// Mikrofon düzeyini gösteren çubuklar: uygulamanın duyduğu anlaşılsın diye.
+class _SesDalgasi extends StatefulWidget {
+  final ValueNotifier<double> duzey;
+  final bool kucuk;
+  const _SesDalgasi({required this.duzey, this.kucuk = false});
+
+  @override
+  State<_SesDalgasi> createState() => _SesDalgasiState();
+}
+
+class _SesDalgasiState extends State<_SesDalgasi> {
+  final List<double> _son = List.filled(25, 0, growable: true);
+
+  @override
+  void initState() {
+    super.initState();
+    widget.duzey.addListener(_yeni);
+  }
+
+  @override
+  void dispose() {
+    widget.duzey.removeListener(_yeni);
+    super.dispose();
+  }
+
+  void _yeni() => setState(() {
+        _son
+          ..removeAt(0)
+          ..add(widget.duzey.value);
+      });
+
+  @override
+  Widget build(BuildContext context) {
+    final renk = Theme.of(context).colorScheme.primary;
+    final en = widget.kucuk ? 32.0 : 112.0;
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          for (final d in _son)
+            Container(
+              width: widget.kucuk ? 4 : 6,
+              height: 6 + d * (en - 6),
+              margin: const EdgeInsets.symmetric(horizontal: 2),
+              decoration: BoxDecoration(
+                color: renk.withOpacity(.35 + d * .65),
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Gosterge extends StatelessWidget {
+  final KelimeSonucu durum;
+  final int sayi;
+  const _Gosterge({required this.durum, required this.sayi});
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(_simge(durum), size: 18, color: _renk(context, durum)),
+        const SizedBox(width: 6),
+        Text('${_ad(durum)}: $sayi'),
+      ]);
+}
+
+class _SayfaRozeti extends StatelessWidget {
+  final int sayfa;
+  const _SayfaRozeti({required this.sayfa});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      width: 52,
+      height: 52,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+          color: cs.primaryContainer, borderRadius: BorderRadius.circular(14)),
+      child: Text('$sayfa',
+          style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: cs.onPrimaryContainer)),
+    );
+  }
+}
+
+class _Uyari extends StatelessWidget {
+  final String metin;
+  const _Uyari({required this.metin});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+          color: cs.errorContainer, borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(Icons.info_outline_rounded, color: cs.onErrorContainer),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Text(metin, style: TextStyle(color: cs.onErrorContainer))),
+      ]),
+    );
+  }
+}
+
+class _Bekleme extends StatelessWidget {
+  final String baslik;
+  final String aciklama;
+  const _Bekleme({required this.baslik, required this.aciklama});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const CircularProgressIndicator(),
+            const SizedBox(height: 24),
+            Text(baslik, style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Text(aciklama, textAlign: TextAlign.center),
+          ]),
+        ),
+      );
+}
+
+class _SayfaSecici extends StatefulWidget {
+  final int sayfa;
+  final int bugunku;
+  const _SayfaSecici({required this.sayfa, required this.bugunku});
+
+  @override
+  State<_SayfaSecici> createState() => _SayfaSeciciState();
+}
+
+class _SayfaSeciciState extends State<_SayfaSecici> {
+  late final _kontrol = TextEditingController(text: '${widget.sayfa}');
+  String? _hata;
+
+  @override
+  void dispose() {
+    _kontrol.dispose();
+    super.dispose();
+  }
+
+  void _sec() {
+    final s = int.tryParse(_kontrol.text.trim());
+    if (s == null || s < 1 || s > HafizlikSira.toplamSayfa) {
+      setState(() => _hata = '1 ile 604 arasında bir sayfa yazın.');
+      return;
+    }
+    Navigator.pop(context, s);
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+              16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('Hangi sayfayı okuyacaksınız?',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 16),
+              TextField(
+                controller: _kontrol,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(
+                    labelText: 'Sayfa (1-604)', errorText: _hata),
+                onSubmitted: (_) => _sec(),
+              ),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _sec, child: const Text('Bu sayfayı aç')),
+              const SizedBox(height: 20),
+              DropdownButtonFormField<int>(
+                isExpanded: true,
+                decoration: const InputDecoration(
+                    labelText: 'veya surenin ilk sayfasını aç'),
+                items: [
+                  for (final s in sureler)
+                    DropdownMenuItem(
+                        value: s.no, child: Text('${s.no}. ${s.trAd}')),
+                ],
+                onChanged: (v) async {
+                  if (v == null) return;
+                  final gezgin = Navigator.of(context);
+                  final sayfa = await QuranVeri.sureninIlkSayfasi(v);
+                  if (mounted) gezgin.pop(sayfa);
+                },
+              ),
+              if (widget.sayfa != widget.bugunku) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, widget.bugunku),
+                  child: Text('Bugünkü sayfaya dön (${widget.bugunku})'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
 }

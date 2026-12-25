@@ -181,7 +181,7 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
           IconButton(
             tooltip: _cevirmeSesiAcik ? 'Sayfa çevirme sesini kapat' : 'Sayfa çevirme sesini aç',
             icon: Icon(_cevirmeSesiAcik ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              size: 19, color: _cevirmeSesiAcik ? kYesil : null),
+              size: 22),
             onPressed: _cevirmeSesiniDegistir,
           ),
           IconButton(
@@ -210,9 +210,9 @@ class _KuranOkumaEkraniState extends State<KuranOkumaEkrani> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('${HafizlikSira.cuzOf(_sayfa)}. Cüz',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
-                const Text('İki parmakla büyütüp küçültebilirsiniz',
-                    style: TextStyle(fontSize: 11)),
+                    style: TextStyle(fontWeight: FontWeight.bold, color: kKagitYazisi)),
+                Text('İki parmakla büyütüp küçültebilirsiniz',
+                    style: TextStyle(fontSize: 12, color: kKagitYazisi)),
               ],
             ),
           ),

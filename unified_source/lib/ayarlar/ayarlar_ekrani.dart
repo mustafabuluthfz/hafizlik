@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../ortak/tema.dart';
+import '../ortak/uygulama.dart';
 import '../ai/ai_hoca_ekrani.dart';
 import '../ses/okuyucu.dart';
 
@@ -74,27 +75,27 @@ class _AyarlarEkraniState extends State<AyarlarEkrani> {
         const Text('Mushaf görünümü', style: TextStyle(fontWeight: FontWeight.w700)),
         const SizedBox(height: 8),
         const Text('Sayfa rengi'), const SizedBox(height: 8),
-        ValueListenableBuilder<Color>(valueListenable: kMushafKagitRengi, builder: (context, secili, _) => Wrap(spacing: 10, runSpacing: 10, children: [for(var i=0;i<kKagitPaleti.length;i++) Tooltip(message:kKagitAdlari[i],child:InkWell(onTap:()=>_kagitSec(kKagitPaleti[i]),customBorder:const CircleBorder(),child:Container(width:36,height:36,decoration:BoxDecoration(color:kKagitPaleti[i],shape:BoxShape.circle,border:Border.all(color:secili.value==kKagitPaleti[i].value?kYesil:Colors.grey,width:secili.value==kKagitPaleti[i].value?3:1)),child:secili.value==kKagitPaleti[i].value?const Icon(Icons.check,size:18,color:kYesil):null)))])),
+        ValueListenableBuilder<Color>(valueListenable: kMushafKagitRengi, builder: (context, secili, _) => Wrap(spacing: 10, runSpacing: 10, children: [for(var i=0;i<kKagitPaleti.length;i++) Tooltip(message:kKagitAdlari[i],child:InkWell(onTap:()=>_kagitSec(kKagitPaleti[i]),customBorder:const CircleBorder(),child:Container(width:36,height:36,decoration:BoxDecoration(color:kKagitPaleti[i],shape:BoxShape.circle,border:Border.all(color:secili.value==kKagitPaleti[i].value?kYesil:Colors.grey,width:secili.value==kKagitPaleti[i].value?3:1)),child:secili.value==kKagitPaleti[i].value?const Icon(Icons.check,size:18):null)))])),
         const SizedBox(height:16),
         ValueListenableBuilder<double>(valueListenable:kMushafYaziBoyutu,builder:(context,boyut,_)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('Arapça yazı boyutu'),Text('${boyut.round()} px',style:const TextStyle(fontWeight:FontWeight.bold))]),Slider(min:20,max:40,divisions:10,value:boyut,onChanged:_yaziBoyutu),Container(width:double.infinity,padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:kMushafKagitRengi.value,borderRadius:BorderRadius.circular(10)),child:Text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',textDirection:TextDirection.rtl,textAlign:TextAlign.center,style:TextStyle(fontFamily:'Amiri',fontSize:boyut)))])),
       ]))),
       const SizedBox(height:12),
       Card(child: Column(children:[
-        ListTile(leading:const Icon(Icons.record_voice_over_rounded,color:kYesil),title:const Text('Varsayılan ayet okuyucusu'),subtitle:Text(okuyucular[_okuyucuDizin].tamEtiket),trailing:const Icon(Icons.expand_more),onTap:()async{final i=await showModalBottomSheet<int>(context:context,showDragHandle:true,builder:(c)=>ListView(shrinkWrap:true,children:[const ListTile(title:Text('Ayet okuyucusu seç',style:TextStyle(fontWeight:FontWeight.bold))),for(var i=0;i<okuyucular.length;i++)ListTile(title:Text(okuyucular[i].ad),trailing:i==_okuyucuDizin?const Icon(Icons.check,color:kYesil):null,onTap:()=>Navigator.pop(c,i))]));await _okuyucuSec(i);}),
+        ListTile(leading:const Icon(Icons.record_voice_over_rounded),title:const Text('Varsayılan ayet okuyucusu'),subtitle:Text(okuyucular[_okuyucuDizin].tamEtiket),trailing:const Icon(Icons.expand_more),onTap:()async{final i=await showModalBottomSheet<int>(context:context,showDragHandle:true,builder:(c)=>ListView(shrinkWrap:true,children:[const ListTile(title:Text('Ayet okuyucusu seç',style:TextStyle(fontWeight:FontWeight.bold))),for(var i=0;i<okuyucular.length;i++)ListTile(title:Text(okuyucular[i].ad),trailing:i==_okuyucuDizin?const Icon(Icons.check):null,onTap:()=>Navigator.pop(c,i))]));await _okuyucuSec(i);}),
         const Divider(height:1),
-        const ListTile(leading:Icon(Icons.headphones_rounded,color:kYesil),title:Text('Sesli okuma'),subtitle:Text('Ayet sesleri çevrimiçi çalınabilir; indirilen sesler Ses Kütüphanesi üzerinden çevrimdışı kullanılabilir.'),isThreeLine:true),
+        const ListTile(leading:Icon(Icons.headphones_rounded),title:Text('Sesli okuma'),subtitle:Text('Ayet sesleri çevrimiçi çalınabilir; indirilen sesler Ses Kütüphanesi üzerinden çevrimdışı kullanılabilir.'),isThreeLine:true),
       ])),
       const SizedBox(height:12),
       Card(child: Column(children:[
         ListTile(leading:const Icon(Icons.auto_awesome_rounded,color:kAltin),title:const Text('Cihaz içi Hafızlık Hocası'),subtitle:const Text('İnternetsiz metin karşılaştırması ve tekrar önerileri'),trailing:const Icon(Icons.chevron_right),onTap:()=>Navigator.of(context).push(MaterialPageRoute(builder:(_)=>const AiHocaEkrani()))),
         const Divider(height:1),
-        ListTile(leading:const Icon(Icons.description_outlined,color:kAltin),title:const Text('Açık kaynak lisansları'),subtitle:const Text('Kur’an ses tanıma modeli ve kullanılan paketler'),onTap:()=>showLicensePage(context:context,applicationName:'Mushaf Yoldaşım',applicationVersion:'2.4.0')),
+        ListTile(leading:const Icon(Icons.description_outlined,color:kAltin),title:const Text('Açık kaynak lisansları'),subtitle:const Text('Kur’an ses tanıma modeli ve kullanılan paketler'),onTap:()=>showLicensePage(context:context,applicationName:'Mushaf Yoldaşım',applicationVersion:kSurum)),
         const Divider(height:1),
         ListTile(leading:const Icon(Icons.delete_outline_rounded,color:Colors.red),title:const Text('Verileri sıfırla'),subtitle:const Text('Seri, yer imi, zikir ve hatim kayıtlarını siler'),onTap:()=>_verileriSil(context)),
         const Divider(height:1),
-        const ListTile(leading:Icon(Icons.info_outline_rounded,color:kYesil),title:Text('Mushaf Yoldaşım'),subtitle:Text('Sürüm 2.4.0')),
+        const ListTile(leading:Icon(Icons.info_outline_rounded),title:Text('Mushaf Yoldaşım'),subtitle:Text('Sürüm $kSurum')),
         const Divider(height:1),
-        const ListTile(leading:Icon(Icons.shield_outlined,color:kYesil),title:Text('Gizlilik'),subtitle:Text('Ezber karşılaştırması ve kişisel görünüm ayarları cihazınızda saklanır. Ders Dinlet, yerel Kur’an ses tanıma modelini kullanır.'),isThreeLine:true),
+        const ListTile(leading:Icon(Icons.shield_outlined),title:Text('Gizlilik'),subtitle:Text('Ezber karşılaştırması ve kişisel görünüm ayarları cihazınızda saklanır. Ders Dinlet, yerel Kur’an ses tanıma modelini kullanır.'),isThreeLine:true),
       ])),
     ]),
   );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../ortak/uygulama.dart';
 import '../bulmaca/sureler.dart';
 import '../hafizlik/quran_veri.dart';
 import '../kuran/kuran_okuma_ekrani.dart';
@@ -28,12 +29,12 @@ class _SureListesiEkraniState extends State<SureListesiEkrani> {
 
   @override
   Widget build(BuildContext context) {
-    final q = _ara.toLowerCase();
+    final q = aramaMetni(_ara);
     final liste = sureler
         .where((s) =>
             q.isEmpty ||
-            s.trAd.toLowerCase().contains(q) ||
-            s.okunus.toLowerCase().contains(q) ||
+            aramaMetni(s.trAd).contains(q) ||
+            aramaMetni(s.okunus).contains(q) ||
             '${s.no}'.contains(q))
         .toList();
 
@@ -48,8 +49,6 @@ class _SureListesiEkraniState extends State<SureListesiEkrani> {
               decoration: InputDecoration(
                 hintText: 'Sure adı veya numarası',
                 prefixIcon: const Icon(AppIkonlari.arama),
-                filled: true,
-                fillColor: Colors.white,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
                   borderSide: BorderSide(color: kAltin.withOpacity(0.4)),
@@ -70,8 +69,8 @@ class _SureListesiEkraniState extends State<SureListesiEkrani> {
                     leading: CircleAvatar(
                       backgroundColor: kYesil.withOpacity(0.12),
                       child: Text('${s.no}',
-                          style: const TextStyle(
-                              color: kYesil, fontWeight: FontWeight.w700)),
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w700)),
                     ),
                     title: Text(s.trAd,
                         style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -79,8 +78,8 @@ class _SureListesiEkraniState extends State<SureListesiEkrani> {
                     trailing: Text(
                       s.ad,
                       textDirection: TextDirection.rtl,
-                      style: const TextStyle(
-                          fontFamily: kMushafFontu, fontSize: 22, color: kYesil),
+                      style: TextStyle(
+                          fontFamily: kMushafFontu, fontSize: 22, color: Theme.of(context).colorScheme.primary),
                     ),
                   ),
                 );

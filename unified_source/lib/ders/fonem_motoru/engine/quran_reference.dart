@@ -367,6 +367,12 @@ class QuranPhonemeReference {
   bool get isLoaded => _loaded;
   int get verseCount => _raw.length;
 
+  /// "sure:ayet" → ayetin tam fonem yazımı (ayet arama dizini için).
+  Map<String, String> get fonemler => {
+        for (final e in _raw.entries)
+          if (e.value is Map) e.key: '${(e.value as Map)['aya_phoneme']}',
+      };
+
   /// حمّل المرجع (gzip JSON) من ملف أو asset.
   Future<void> load({String? assetPath, String? filePath}) async {
     if (_loaded) return;

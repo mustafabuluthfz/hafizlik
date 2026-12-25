@@ -10,6 +10,12 @@
 
 Bu belge hukuki görüş değildir; uygulamayı kamuya açık mağazada yayınlamadan önce kendi kullanım ve dağıtım koşullarınızı doğrulayın.
 
+## Ders Dinlet fonem modeli
+- Model ve fonem verisi: Quran-Lab zipformer v3.1; `quran_library` paketinden
+  uyarlanan yardımcı kodlar `lib/ders/fonem_motoru/` altındadır.
+  Lisanslar: `assets/quran_lab/LICENSE-QuranLab-NPL-1.2.txt`,
+  `assets/quran_lab/LICENSE-quran-library-MIT.txt` ve `NOTICE-quran-library.txt`.
+
 ## Türkçe sesli meal ve Türk hafızlar bağlantısı (V11)
 - Türkçe meal seslendirmesi uygulamaya kopyalanmamıştır. İnternet üzerinden
   Al Quran Cloud / Turkish Vakfi Audio akışı kullanılır.

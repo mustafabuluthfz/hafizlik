@@ -155,7 +155,7 @@ class _HatimEkraniState extends State<HatimEkrani> {
                 Text('Bugünün hedefi · ${bugun+1}. gün',style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 6),
                 Text('Sayfa ${_aralik(bugun).$1}–${_aralik(bugun).$2}',
-                  style: const TextStyle(fontSize: 24,fontWeight: FontWeight.w800,color: kYesil)),
+                  style: TextStyle(fontSize: 24,fontWeight: FontWeight.w800,color: Theme.of(context).colorScheme.primary)),
                 const SizedBox(height: 12),
                 Row(children: [Expanded(child: FilledButton.icon(
                   onPressed: () => _okumayaGit(bugun),icon: const Icon(Icons.menu_book_rounded),

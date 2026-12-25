@@ -175,7 +175,7 @@ class _KibleEkraniState extends State<KibleEkrani> {
                         ? 'Kıbleye yöneldiniz'
                         : 'Kıbleye ${fark.abs().toStringAsFixed(0)}° ${fark > 0 ? 'sağa' : 'sola'} dönün'),
                 style: TextStyle(
-                  color: hizali ? kYesil : Colors.brown.shade700,
+                  color: hizali ? Theme.of(context).colorScheme.primary : Theme.of(context).colorScheme.onSurfaceVariant,
                   fontWeight: hizali ? FontWeight.w700 : FontWeight.normal,
                 ),
               ),
@@ -183,7 +183,7 @@ class _KibleEkraniState extends State<KibleEkrani> {
               Text(
                 'Telefonu düz tutun ve pusulayı kalibre edin. Kırmızı işaret kıble yönünü gösterir.',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: Colors.brown.shade500),
+                style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant),
               ),
             ],
           ),

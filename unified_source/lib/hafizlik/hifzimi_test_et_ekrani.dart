@@ -71,7 +71,7 @@ class _HifzimiTestEtEkraniState extends State<HifzimiTestEtEkrani> {
         const SizedBox(height:12),
         const Text('Bu ayetten sonra hangi ayet geliyor?',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),
         const SizedBox(height:12),
-        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:kKagitRengi,borderRadius:BorderRadius.circular(14),border:Border.all(color:kAltin)),child:Text(s.once.metin,textDirection:TextDirection.rtl,textAlign:TextAlign.center,style:const TextStyle(fontFamily:kMushafFontu,fontSize:26,height:2))),
+        Container(padding:const EdgeInsets.all(18),decoration:BoxDecoration(color:kKagitRengi,borderRadius:BorderRadius.circular(14),border:Border.all(color:kAltin)),child:Text(s.once.metin,textDirection:TextDirection.rtl,textAlign:TextAlign.center,style:TextStyle(fontFamily:kMushafFontu,fontSize:26,height:2,color:kKagitYazisi))),
         const SizedBox(height:8),Text('${s.once.sure}. Sure · ${s.once.numara}. Ayet',textAlign:TextAlign.center,style:Theme.of(context).textTheme.bodySmall),
         const SizedBox(height:18),
         for(var i=0;i<s.secenekler.length;i++) Card(child: ListTile(

@@ -72,8 +72,8 @@ class _EgitimAraclariEkraniState extends State<EgitimAraclariEkrani> {
       },
     );
     if (!mounted) return;
-    // Öğrenci seçimi sınav akışını durdurmasın; boş değer kişisel çalışmadır.
-    final ogrenciAdi = ogrenci ?? '';
+    if (ogrenci == null) return; // Vazgeçildi.
+    final ogrenciAdi = ogrenci; // Boş değer kişisel çalışmadır.
     final sonuc = await Navigator.of(context).push<int>(MaterialPageRoute(
       builder: (_) => _SinavSayfasi(sorular: sorular, tumAyetler: tum),
     ));
@@ -197,12 +197,12 @@ class _EgitimAraclariEkraniState extends State<EgitimAraclariEkrani> {
           ListTile(leading: const Icon(Icons.download_rounded), title: const Text('Yedeği içe aktar'), subtitle: const Text('Başka cihazdan gelen yedek metnini yükle.'), onTap: _yedekIceAktar),
         ])),
         const SizedBox(height: 12),
-        const Text('Bilgi: Bu sürümde gerçek zamanlı bulut eşitlemesi ve çevrim içi öğretmen hesabı yoktur. Yedekleme, kullanıcı tarafından paylaşılan metin üzerinden cihazlar arasında aktarım sağlar. Ders Dinlet de tecvid/mahreç değerlendirmesi yapmaz.', style: TextStyle(fontSize: 12, color: kIkincilMetin)),
+        const Text('Bilgi: Bu sürümde gerçek zamanlı bulut eşitlemesi ve çevrim içi öğretmen hesabı yoktur. Yedekleme, kullanıcı tarafından paylaşılan metin üzerinden cihazlar arasında aktarım sağlar.', style: TextStyle(fontSize: 12)),
       ]),
     );
   }
 
-  Widget _baslik(String s, IconData i) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(i, color: kYesil), const SizedBox(width: 8), Text(s, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
+  Widget _baslik(String s, IconData i) => Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [Icon(i), const SizedBox(width: 8), Text(s, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
   String _tarih(String? s) { final d = DateTime.tryParse(s ?? ''); if (d == null) return 'Tarih yok'; return '${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}.${d.year}'; }
 }
 

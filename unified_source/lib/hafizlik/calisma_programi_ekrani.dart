@@ -250,7 +250,7 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
         const SizedBox(height: 18),
         _baslik('Çalışma süresi', Icons.timer_outlined),
         Card(child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [
-          Expanded(child: Text(_sure(_gecenSaniye), style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kYesil))),
+          Expanded(child: Text(_sure(_gecenSaniye), style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary))),
           FilledButton.icon(onPressed: _sayaciDegistir, icon: Icon(_sayacBaslangici == null ? Icons.play_arrow : Icons.pause), label: Text(_sayacBaslangici == null ? 'Başlat' : 'Duraklat')),
         ]))),
         const SizedBox(height: 18),
@@ -260,12 +260,12 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
         else
           for (var i = 0; i < _ogrenciler.length; i++) _ogrenciKarti(i),
         const SizedBox(height: 18),
-        const Text('Not: Bu ekrandaki öğrenci kayıtları ve çalışma planı yalnızca bu cihazda saklanır. Ders Dinlet sonuçları konuşma tanıma eşleşmesidir; yapay zekâ, tecvid veya mahreç değerlendirmesi değildir.', style: TextStyle(fontSize: 12, color: kIkincilMetin)),
+        const Text('Not: Bu ekrandaki öğrenci kayıtları ve çalışma planı yalnızca bu cihazda saklanır. Ders Dinlet sonuçları yardımcı bir otomatik değerlendirmedir; hocanın yerini tutmaz.', style: TextStyle(fontSize: 12)),
       ]),
     );
   }
 
-  Widget _baslik(String metin, IconData ikon) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [Icon(ikon, color: kYesil), const SizedBox(width: 8), Text(metin, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
+  Widget _baslik(String metin, IconData ikon) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [Icon(ikon), const SizedBox(width: 8), Text(metin, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))]));
 
   Widget _hedefSatiri(String baslik, int deger, int min, int max, String birim, ValueChanged<int> degistir) => Row(children: [Expanded(child: Text(baslik, style: const TextStyle(fontWeight: FontWeight.w600))), IconButton(onPressed: deger > min ? () => degistir(deger - 1) : null, icon: const Icon(Icons.remove_circle_outline)), Text('$deger $birim', style: const TextStyle(fontWeight: FontWeight.w700)), IconButton(onPressed: deger < max ? () => degistir(deger + 1) : null, icon: const Icon(Icons.add_circle_outline))]);
 
@@ -278,7 +278,7 @@ class _CalismaProgramiEkraniState extends State<CalismaProgramiEkrani> {
     final sayfa = (o['sayfa'] as num?)?.toInt() ?? 1;
     final hedef = (o['hedef'] as num?)?.toInt() ?? 1;
     return Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
-      leading: CircleAvatar(backgroundColor: kYesil.withOpacity(.12), child: const Icon(Icons.school_rounded, color: kYesil)),
+      leading: CircleAvatar(backgroundColor: kYesil.withOpacity(.12), child: const Icon(Icons.school_rounded)),
       title: Text(o['ad'] as String? ?? 'Öğrenci', style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Text('Son ezber: $sayfa. sayfa · Günlük hedef: $hedef sayfa${(o['not'] as String? ?? '').isEmpty ? '' : '\n${o['not']}'}'),
       isThreeLine: (o['not'] as String? ?? '').isNotEmpty,

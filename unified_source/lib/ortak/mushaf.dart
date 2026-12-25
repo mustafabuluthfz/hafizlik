@@ -11,6 +11,10 @@ const String kMushafFontu = 'Amiri';
 /// Mushaf sayfası zemin rengi.
 Color get kKagitRengi => kMushafKagitRengi.value;
 
+/// Seçilen kâğıt rengi üzerinde okunabilen yazı rengi.
+Color get kKagitYazisi =>
+    kKagitRengi.computeLuminance() < .35 ? Colors.white70 : Colors.black87;
+
 /// Arabic-Indic rakamlar.
 String arapcaRakam(int sayi) {
   const hane = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -130,7 +134,8 @@ class _MushafSayfaGorunumuState extends State<MushafSayfaGorunumu> {
       if (a.sure != mevcutSure) {
         paragrafiKapat();
         mevcutSure = a.sure;
-        parcalar.add(_sureBasligi(a.sure));
+        parcalar.add(_sureBasligi(a.sure, anaYaziRengi,
+            a.numara == 1 && a.sure != 1 && a.sure != 9));
       }
 
       final kelimeler = a.metin.trim().split(RegExp(r'\s+'));
@@ -183,7 +188,7 @@ class _MushafSayfaGorunumuState extends State<MushafSayfaGorunumu> {
     );
   }
 
-  Widget _sureBasligi(int sureNo) {
+  Widget _sureBasligi(int sureNo, Color yaziRengi, bool besmele) {
     final s = sureler[sureNo - 1];
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 10),
@@ -209,6 +214,17 @@ class _MushafSayfaGorunumuState extends State<MushafSayfaGorunumu> {
             '${s.no}. ${s.trAd} · ${s.trAnlam} · ${s.ayetSayisi} ayet',
             style: TextStyle(fontSize: 12, color: Colors.brown.shade700),
           ),
+          // Fatiha'nın besmelesi ilk ayettir, Tevbe besmelesizdir.
+          if (besmele)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                    fontFamily: kMushafFontu, fontSize: 22, color: yaziRengi),
+              ),
+            ),
         ],
       ),
     );

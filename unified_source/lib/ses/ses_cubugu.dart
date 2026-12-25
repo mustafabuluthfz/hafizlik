@@ -206,7 +206,7 @@ class _SesCubuguState extends State<SesCubugu> {
             ListTile(
               title: Text(okuyucular[i].ad),
               trailing: okuyucular[i] == _okuyucu
-                  ? const Icon(AppIkonlari.tamam, color: kYesil)
+                  ? const Icon(AppIkonlari.tamam)
                   : null,
               onTap: () => Navigator.pop(c, i),
             ),

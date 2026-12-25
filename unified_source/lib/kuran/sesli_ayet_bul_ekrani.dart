@@ -1,245 +1,270 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter/material.dart';
-import 'package:speech_to_text/speech_to_text.dart';
+
+import '../bulmaca/sureler.dart';
+import '../ders/fonem_motoru/core/services/tasmee_reference_store.dart';
+import '../ders/takip/tilavet_motoru.dart';
 import '../hafizlik/quran_veri.dart';
 import '../ortak/mushaf.dart';
-import '../ortak/tema.dart';
+import 'ayet_arama.dart';
 import 'kuran_okuma_ekrani.dart';
 
-class _Aday {
-  final Ayet ayet;
-  final double oran; // 0..1: sorgudaki kelimelerin ayette bulunma oranı
-  const _Aday(this.ayet, this.oran);
-}
-
+/// Okunan veya yazılan birkaç kelimeden ayeti bulur. Ses telefonda işlenir;
+/// internet veya Arapça dil paketi gerekmez.
 class SesliAyetBulEkrani extends StatefulWidget {
   const SesliAyetBulEkrani({super.key});
   @override
   State<SesliAyetBulEkrani> createState() => _SesliAyetBulEkraniState();
 }
 
-class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani> {
-  final _stt = SpeechToText();
-  final TextEditingController _aramaKontrol = TextEditingController();
-  int _sonucLimiti = 30;
-  bool _hazir = false, _dinliyor = false, _yukleniyor = false;
-  String _metin = '';
-  String _sonSorgu = '';
-  String _mesaj = 'Arapça bir ayetten birkaç kelime okuyun.';
-  double _esik = 0.6; // varsayılan eşik: %60
-  List<_Aday> _adaylar = [];
-  List<Ayet>? _tumAyetler;
+class _SesliAyetBulEkraniState extends State<SesliAyetBulEkrani>
+    with WidgetsBindingObserver {
+  static AyetDizini? _dizin;
+
+  final _motor = TilavetMotoru();
+  final _yazi = TextEditingController();
+  bool _aciliyor = false, _dinliyor = false, _araniyor = false;
+  String _mesaj = 'Bir ayetin herhangi bir yerinden birkaç kelime okuyun.';
+  double _esik = .6;
+  int _sinir = 30;
+  List<(Ayet, double)> _sonuclar = [];
+  String _duyulan = '';
+  Timer? _sure;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _motor.sesGeldi = (s) => _sesleAra(s.birimler.join());
+    _motor.hata = (h) {
+      if (mounted) setState(() => _mesaj = h);
+    };
+  }
 
   @override
   void dispose() {
-    _stt.cancel();
-    _aramaKontrol.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    _sure?.cancel();
+    _motor.kapat();
+    _yazi.dispose();
     super.dispose();
   }
 
-  /// Harekeleri, noktalamayı ve Arapça dışı karakterleri temizler.
-  String _norm(String s) {
-    var t = harekesiz(s).replaceAll(RegExp('[ٱأإآٰ]'), 'ا');
-    t = t.replaceAll(RegExp('[^\u0621-\u063A\u0641-\u064A' + r'\s' + ']'), ' ');
-    return t.replaceAll(RegExp(r'\s+'), ' ').trim();
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused && _dinliyor) _dur();
   }
 
-  Future<void> _baslat() async {
-    setState(() => _mesaj = 'Ses tanıma hazırlanıyor…');
-    _hazir = await _stt.initialize(
-      onError: (e) {
-        if (mounted) setState(() => _mesaj = 'Ses tanıma hatası: ${e.errorMsg}');
-      },
-      onStatus: (s) {
-        if ((s == 'done' || s == 'notListening') && mounted) {
-          setState(() => _dinliyor = false);
-        }
-      },
-    );
-    if (!_hazir) {
-      setState(() => _mesaj =
-          'Bu cihazda konuşma tanıma kullanılamıyor. Android konuşma tanıma hizmetini ve Arapça dil paketini kontrol edin.');
-      return;
-    }
-    setState(() => _dinliyor = true);
-    await _stt.listen(
-      localeId: 'ar-SA',
-      listenFor: const Duration(seconds: 25),
-      pauseFor: const Duration(seconds: 5),
-      partialResults: false,
-      onResult: (r) {
-        if (r.finalResult) {
-          _aramaKontrol.text = r.recognizedWords;
-          setState(() => _metin = r.recognizedWords);
-          _ara(r.recognizedWords);
-        }
-      },
-    );
-  }
-
-  Future<void> _ara(String kelimeler) async {
-    final q = _norm(kelimeler);
-    if (q.isEmpty) {
-      if (mounted) setState(() => _mesaj = 'Anlaşılır Arapça kelime algılanamadı. Tekrar deneyin.');
-      return;
-    }
-    _sonSorgu = kelimeler;
-    setState(() => _yukleniyor = true);
+  Future<void> _basla() async {
+    setState(() {
+      _aciliyor = true;
+      _sonuclar = [];
+      _duyulan = '';
+      _mesaj = 'Hazırlanıyor…';
+    });
     try {
-      _tumAyetler ??= await QuranVeri.tumAyetler();
-      final sorgu = q.split(' ').where((w) => w.length > 1).toSet().toList();
-      if (sorgu.isEmpty) {
-        if (!mounted) return;
-        if (mounted) setState(() => _mesaj = 'Anlaşılır Arapça kelime algılanamadı. Tekrar deneyin.');
-        return;
+      if (_dizin == null) {
+        final depo = TasmeeReferenceStore.instance;
+        await depo.load();
+        final fonemler = depo.reference!.fonemler;
+        _dizin = await _dizinKur(fonemler);
       }
-
-      final adaylar = <_Aday>[];
-      for (final a in _tumAyetler!) {
-        final ayetKelimeleri = _norm(a.metin).split(' ').toSet();
-        final eslesen = sorgu.where(ayetKelimeleri.contains).length;
-        final oran = eslesen / sorgu.length;
-        if (oran > 0 && oran + 1e-9 >= _esik) adaylar.add(_Aday(a, oran));
-      }
-      adaylar.sort((a, b) => b.oran.compareTo(a.oran));
-
-      final yuzde = (_esik * 100).round();
+      await _motor.basla();
       if (!mounted) return;
       setState(() {
-        _adaylar = adaylar.take(_sonucLimiti).toList();
-        _mesaj = _adaylar.isEmpty
-            ? 'Eşiğin (%$yuzde) üzerinde eşleşen ayet yok. Eşiği düşürün ya da daha uzun okuyun.'
-            : '${adaylar.length} ayet bulundu (eşik %$yuzde). Doğru ayeti listeden seçin.';
+        _dinliyor = true;
+        _mesaj = 'Dinliyorum, okuyun…';
       });
-    } catch (_) {
-      if (mounted) setState(() => _mesaj = 'Kur’an metni aranırken hata oluştu.');
+      _sure = Timer(const Duration(seconds: 25), _dur);
+    } on MikrofonIzniYok {
+      if (mounted) setState(() => _mesaj = 'Mikrofon izni verilmedi.');
+    } catch (e) {
+      if (mounted) setState(() => _mesaj = 'Dinleme başlatılamadı. ($e)');
     } finally {
-      if (mounted) setState(() => _yukleniyor = false);
+      if (mounted) setState(() => _aciliyor = false);
     }
   }
 
-  Widget _esikKarti() {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Eşleşme eşiği: %${(_esik * 100).round()}',
-                style: const TextStyle(fontWeight: FontWeight.bold)),
-            Slider(
-              value: _esik,
-              min: 0.3,
-              max: 1.0,
-              divisions: 14,
-              label: '%${(_esik * 100).round()}',
-              onChanged: (v) => setState(() => _esik = v),
-              onChangeEnd: (_) {
-                if (_sonSorgu.isNotEmpty) _ara(_sonSorgu);
-              },
-            ),
-            const Text('Gösterilecek sonuç sayısı', style: TextStyle(fontWeight: FontWeight.w600)),
-            Wrap(spacing: 7, children: [for(final n in [10, 30, 60, 100])
-              ChoiceChip(label: Text('$n'), selected: _sonucLimiti == n,
-                onSelected: (_) { setState(() => _sonucLimiti = n); if (_sonSorgu.isNotEmpty) _ara(_sonSorgu); }),
-            ]),
-            const SizedBox(height: 7),
-            const Text(
-              'Düşük eşik daha çok, yüksek eşik daha az ama daha kesin sonuç gösterir.', 
-              style: TextStyle(fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
+  static Future<AyetDizini> _dizinKur(Map<String, String> f) =>
+      Isolate.run(() => AyetDizini.kur(f));
+
+  Future<void> _sesleAra(String duyulan) async {
+    final adaylar = _dizin?.bul(duyulan) ?? const [];
+    _duyulan = duyulan;
+    if (adaylar.isEmpty) return;
+    final tum = await QuranVeri.tumAyetler();
+    if (!mounted || _duyulan != duyulan) return;
+    setState(() {
+      _sonuclar = [
+        for (final a in adaylar)
+          for (final v in tum)
+            if (v.sure == a.sure && v.numara == a.numara) (v, a.oran),
+      ];
+    });
+  }
+
+  Future<void> _dur() async {
+    if (!_dinliyor) return;
+    _sure?.cancel();
+    setState(() {
+      _dinliyor = false;
+      _araniyor = true;
+    });
+    try {
+      final s = await _motor.bitir();
+      await _sesleAra(s.birimler.join());
+      if (mounted) {
+        setState(() => _mesaj = _sonuclar.isEmpty
+            ? 'Ayet bulunamadı. Biraz daha uzun ve yakından okuyun.'
+            : 'En yakın ayetler aşağıda.');
+      }
+    } catch (_) {
+      if (mounted) setState(() => _mesaj = 'Ses değerlendirilemedi, tekrar deneyin.');
+    } finally {
+      if (mounted) setState(() => _araniyor = false);
+    }
+  }
+
+  Future<void> _yaziylaAra() async {
+    FocusScope.of(context).unfocus();
+    if (arapcaKelimeler(_yazi.text).isEmpty) {
+      setState(() => _mesaj = 'Arapça en az bir kelime yazın.');
+      return;
+    }
+    setState(() => _araniyor = true);
+    final tum = await QuranVeri.tumAyetler();
+    final s = metinleAra(tum, _yazi.text, _esik);
+    if (!mounted) return;
+    setState(() {
+      _araniyor = false;
+      _sonuclar = s.take(_sinir).toList();
+      _mesaj = s.isEmpty
+          ? 'Eşleşen ayet yok. Daha az kelime yazın veya eşiği düşürün.'
+          : '${s.length} ayet bulundu.';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: const Text('Sesli Ayet Bul')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: [
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               child: Column(children: [
-                const Icon(Icons.mic_rounded, size: 27, color: kYesil),
-                const SizedBox(height: 8),
-                const Text('Arapça ayetten birkaç kelime okuyun',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
-                const SizedBox(height: 8),
-                Text(_mesaj, textAlign: TextAlign.center),
-                const SizedBox(height: 12),
+                Text(_mesaj, textAlign: TextAlign.center, style: t.titleMedium),
+                const SizedBox(height: 16),
                 FilledButton.icon(
-                  onPressed: _dinliyor ? () => _stt.stop() : _baslat,
-                  icon: Icon(_dinliyor ? Icons.stop : Icons.mic),
-                  label: Text(_dinliyor ? 'Dinlemeyi durdur' : 'Sesli ara'),
+                  onPressed: _aciliyor || _araniyor
+                      ? null
+                      : (_dinliyor ? _dur : _basla),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(56),
+                    backgroundColor: _dinliyor ? cs.error : null,
+                    foregroundColor: _dinliyor ? cs.onError : null,
+                  ),
+                  icon: Icon(
+                      _dinliyor ? Icons.stop_rounded : Icons.mic_rounded),
+                  label: Text(_dinliyor ? 'Durdur' : 'Okuyarak ara'),
                 ),
+                if (_aciliyor || _araniyor || _dinliyor) ...[
+                  const SizedBox(height: 16),
+                  const LinearProgressIndicator(),
+                ],
               ]),
             ),
           ),
-          Card(child: Padding(padding: const EdgeInsets.all(14),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Metinle ayet ara', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              TextField(controller: _aramaKontrol, textDirection: TextDirection.rtl,
-                decoration: const InputDecoration(hintText: 'Arapça kelimeleri yazın veya yapıştırın',
-                  prefixIcon: Icon(Icons.edit_note_rounded, size: 20))),
-              const SizedBox(height: 8),
-              SizedBox(width: double.infinity, child: FilledButton.tonalIcon(
-                onPressed: () {
-                  setState(() => _metin = _aramaKontrol.text);
-                  _ara(_aramaKontrol.text);
-                }, icon: const Icon(Icons.search_rounded, size: 18), label: const Text('Metni ara'))),
-            ]))),
-          const SizedBox(height: 10),
-          _esikKarti(),
-          if (_metin.isNotEmpty)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Algılanan Arapça metin',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 6),
-                    Text(_metin,
-                        textDirection: TextDirection.rtl,
-                        style: const TextStyle(fontFamily: kMushafFontu, fontSize: 23)),
-                  ],
+          const SizedBox(height: 12),
+          Card(
+            clipBehavior: Clip.antiAlias,
+            child: ExpansionTile(
+              title: const Text('Yazarak ara'),
+              shape: const Border(),
+              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                TextField(
+                  controller: _yazi,
+                  textDirection: TextDirection.rtl,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => _yaziylaAra(),
+                  decoration: InputDecoration(
+                    hintText: 'Arapça kelimeler',
+                    suffixIcon: IconButton(
+                      tooltip: 'Ara',
+                      icon: const Icon(Icons.search_rounded),
+                      onPressed: _yaziylaAra,
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  Text('Eşleşme en az %${(_esik * 100).round()}'),
+                  Expanded(
+                    child: Slider(
+                      value: _esik,
+                      min: .3,
+                      max: 1,
+                      divisions: 14,
+                      onChanged: (v) => setState(() => _esik = v),
+                    ),
+                  ),
+                ]),
+                Wrap(spacing: 8, children: [
+                  for (final n in const [10, 30, 60, 100])
+                    ChoiceChip(
+                      label: Text('$n sonuç'),
+                      selected: _sinir == n,
+                      onSelected: (_) => setState(() => _sinir = n),
+                    ),
+                ]),
+              ],
             ),
-          if (_yukleniyor) const Center(child: CircularProgressIndicator()),
-          for (final aday in _adaylar)
-            Card(
-              child: ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: kYesil,
-                  child: Text('%${(aday.oran * 100).round()}',
-                      style: const TextStyle(color: Colors.white, fontSize: 11)),
-                ),
-                title: Text(aday.ayet.metin,
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontFamily: kMushafFontu, fontSize: 22)),
-                subtitle: Text(
-                    '${aday.ayet.sure}. sure · ${aday.ayet.numara}. ayet · Sayfa ${aday.ayet.sayfa}'),
-                trailing: const Icon(Icons.open_in_new),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (_) => KuranOkumaEkrani(baslangicSayfa: aday.ayet.sayfa)),
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
-          const Text(
-            'Bu özellik ses tanıma metninden olası eşleşmeleri bulur; kesin ayet tanıma garantisi vermez. Sonuçları ayet metninden doğrulayın. Arapça ses tanıma için cihazda Arapça dil desteği gerekebilir.',
-            style: TextStyle(fontSize: 12, color: Colors.deepOrange),
           ),
+          const SizedBox(height: 12),
+          for (final (a, oran) in _sonuclar)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Card(
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(19),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (_) =>
+                            KuranOkumaEkrani(baslangicSayfa: a.sayfa)),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(a.metin,
+                            textDirection: TextDirection.rtl,
+                            maxLines: 4,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontFamily: kMushafFontu,
+                                fontSize: 24,
+                                height: 1.8)),
+                        const SizedBox(height: 8),
+                        Text(
+                            '${sureler[a.sure - 1].trAd} ${a.numara} · '
+                            'Sayfa ${a.sayfa} · %${(oran * 100).round()} eşleşme',
+                            style: t.bodySmall
+                                ?.copyWith(color: cs.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

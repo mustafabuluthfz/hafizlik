@@ -116,17 +116,17 @@ class _IlerlemeEkraniState extends State<IlerlemeEkrani> {
                                   value: oran,
                                   strokeWidth: 12,
                                   backgroundColor: kAltinAcik.withOpacity(0.5),
-                                  color: kYesil,
+                                  color: Theme.of(context).colorScheme.primary,
                                 ),
                               ),
                               Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Text('%${(oran * 100).floor()}',
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 28,
                                           fontWeight: FontWeight.w800,
-                                          color: kYesil)),
+                                          color: Theme.of(context).colorScheme.primary)),
                                   const Text('bu tur',
                                       style: TextStyle(fontSize: 12)),
                                 ],
@@ -224,7 +224,7 @@ class _IlerlemeEkraniState extends State<IlerlemeEkrani> {
                 const SizedBox(height: 22),
                 Text('Rozetler · $kazanilan / ${_rozetler.length}',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: kMetin)),
+                        fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 GridView.count(
                   shrinkWrap: true,
@@ -259,22 +259,22 @@ class _IlerlemeEkraniState extends State<IlerlemeEkrani> {
                 const SizedBox(height: 18),
                 Text('Cüz haritası',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: kMetin)),
+                        fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 _CuzHaritasi(okunanSayfalar: _okunanSayfalar),
                 const SizedBox(height: 22),
                 Text('Tekrar et · son okuduğunuz sayfalar',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: kMetin)),
+                        fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 8),
                 if (_tekrar.isEmpty)
                   Text('Henüz okunmuş gün yok.',
-                      style: TextStyle(color: Colors.brown.shade600)),
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                 for (final e in _tekrar)
                   Card(
                     margin: const EdgeInsets.only(bottom: 8),
                     child: ListTile(
-                      leading: const Icon(Icons.replay_rounded, color: kYesil),
+                      leading: const Icon(Icons.replay_rounded),
                       title: Text('Sayfa ${e.value} · ${HafizlikSira.cuzOf(e.value)}. Cüz'),
                       subtitle: Text('${e.key.day}.${e.key.month}.${e.key.year}'),
                       trailing: const Icon(Icons.chevron_right_rounded),
@@ -288,7 +288,7 @@ class _IlerlemeEkraniState extends State<IlerlemeEkrani> {
                   'Her gün bir sayfa okursunuz. $dongu günlük tur tamamlanınca '
                   'yeni tur başlar.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: Colors.brown.shade700, fontSize: 13),
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 13),
                 ),
               ],
             ),
@@ -310,13 +310,13 @@ class _Istatistik extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Column(
           children: [
-            Icon(ikon, color: kYesil),
+            Icon(ikon),
             const SizedBox(height: 8),
             Text(deger,
                 style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w800, color: kMetin)),
+                    fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 2),
-            Text(baslik, style: TextStyle(fontSize: 12, color: Colors.brown.shade600)),
+            Text(baslik, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant)),
           ],
         ),
       ),
@@ -335,13 +335,13 @@ class _RozetKarti extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: acik ? kAltinAcik.withOpacity(0.5) : Theme.of(context).cardColor,
+        color: acik ? Theme.of(context).colorScheme.secondaryContainer : Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: acik ? kAltin : Colors.grey.shade300),
+        border: Border.all(color: acik ? kAltin : Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Row(
         children: [
-          Icon(rozet.ikon, color: acik ? kYesil : Colors.grey, size: 30),
+          Icon(rozet.ikon, color: acik ? Theme.of(context).colorScheme.primary : Colors.grey, size: 30),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -351,9 +351,9 @@ class _RozetKarti extends StatelessWidget {
                 Text(rozet.ad,
                     style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: acik ? kMetin : Colors.grey.shade600)),
+                        color: acik ? null : Theme.of(context).colorScheme.onSurfaceVariant)),
                 Text(acik ? rozet.aciklama : 'Kilitli',
-                    style: TextStyle(fontSize: 11, color: Colors.brown.shade600)),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant)),
               ],
             ),
           ),
@@ -403,7 +403,7 @@ class _CuzHaritasi extends StatelessWidget {
         '$c',
         style: TextStyle(
           fontWeight: FontWeight.w700,
-          color: oran > 0.5 ? Colors.white : kMetin,
+          color: oran > 0.5 ? Colors.white : null,
         ),
       ),
     );

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../bulmaca/sureler.dart';
+import '../ses/indirme_yoneticisi.dart';
 import '../ses/okuyucu.dart';
 import 'quran_veri.dart';
 
@@ -50,7 +51,12 @@ class _HocaDinletisiEkraniState extends State<HocaDinletisiEkrani> {
           if (!mounted) return;
           setState(() { _aktifAyet = no; _aktifTekrar = tekrar; });
           final ayet = _ayetler.firstWhere((a) => a.numara == no);
-          await _player.setUrl(ayetSesAdresi(secili, ayet.sure, ayet.numara));
+          final yerel = await IndirmeYoneticisi.yerelYol(secili, ayet.sure, ayet.numara);
+          if (yerel != null) {
+            await _player.setFilePath(yerel);
+          } else {
+            await _player.setUrl(ayetSesAdresi(secili, ayet.sure, ayet.numara));
+          }
           final tamam = _player.playerStateStream.firstWhere((s) => s.processingState == ProcessingState.completed || !_calisiyor);
           await _player.play();
           await tamam;
@@ -102,7 +108,7 @@ class _HocaDinletisiEkraniState extends State<HocaDinletisiEkrani> {
           Text('Tekrar $_aktifTekrar / $_tekrar'),
           const SizedBox(height: 8), LinearProgressIndicator(value: _bitis == _baslangic ? 1 : (_aktifAyet - _baslangic + 1) / (_bitis - _baslangic + 1)),
         ]))),
-        if (_hata != null) Padding(padding: const EdgeInsets.all(8), child: Text(_hata!, style: const TextStyle(color: Colors.red))),
+        if (_hata != null) Padding(padding: const EdgeInsets.all(8), child: Text(_hata!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
         const SizedBox(height: 10),
         Row(children: [Expanded(child: FilledButton.icon(onPressed: _calisiyor ? _duraklatDevam : _baslat, icon: Icon(_calisiyor && !_duraklatildi ? Icons.pause : Icons.play_arrow), label: Text(_calisiyor ? (_duraklatildi ? 'Devam et' : 'Duraklat') : 'Dinletiyi başlat'))), const SizedBox(width: 10), OutlinedButton.icon(onPressed: _calisiyor ? _durdur : null, icon: const Icon(Icons.stop), label: const Text('Durdur'))]),
         const SizedBox(height: 12), const Text('Not: Sesler ücretsiz çevrimiçi akış olarak sunulur. Dinlemek için internet bağlantısı gerekir; okuyucuların kayıtları uygulamaya gömülü değildir.', style: TextStyle(fontSize: 12)),

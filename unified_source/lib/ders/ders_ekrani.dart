@@ -308,13 +308,12 @@ class _DersEkraniState extends State<DersEkrani> {
         if (_hata != null)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(_hata!, style: const TextStyle(color: Colors.red)),
+            child: Text(_hata!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ),
         if (_dinliyor)
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Text('Ezberden okuyun. Sayfa gizlidir; bitirdiğinizde sonuçlar açılacak.',
-                style: TextStyle(color: Colors.black87)),
+            child: Text('Ezberden okuyun. Sayfa gizlidir; bitirdiğinizde sonuçlar açılacak.'),
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
@@ -322,14 +321,14 @@ class _DersEkraniState extends State<DersEkrani> {
             _RenkAciklama(renk: Colors.green, yazi: 'Harfler eşleşti'),
             _RenkAciklama(renk: Colors.orange, yazi: 'Farklı algılandı'),
             _RenkAciklama(renk: Colors.brown, yazi: 'Algılanmadı'),
-            _RenkAciklama(renk: Colors.black54, yazi: 'Henüz okunmadı'),
+            _RenkAciklama(renk: Colors.blueGrey, yazi: 'Henüz okunmadı'),
           ]),
         ),
         const Padding(
           padding: EdgeInsets.fromLTRB(12, 0, 12, 4),
           child: Text(
             'Harf eşleşmeleri gösterilir; farklı algılanan kelimeler kesin okuma hatası değildir. Hareke ve tecvid bu ses modeliyle ölçülemez.',
-            style: TextStyle(fontSize: 11, color: Colors.black54),
+            style: TextStyle(fontSize: 12),
           ),
         ),
         Expanded(
@@ -374,7 +373,7 @@ class _DersEkraniState extends State<DersEkrani> {
                             KelimeDurumuTipi.dogru => Colors.green.shade800,
                             KelimeDurumuTipi.yanlis => Colors.orange.shade900,
                             KelimeDurumuTipi.atlandi => Colors.brown.shade700,
-                            KelimeDurumuTipi.bekliyor => Colors.black87,
+                            KelimeDurumuTipi.bekliyor => kKagitYazisi,
                           },
                           fontWeight: durumlar[kelimeI].durum == KelimeDurumuTipi.bekliyor
                               ? FontWeight.normal : FontWeight.bold,
@@ -472,7 +471,7 @@ class _DersEkraniState extends State<DersEkrani> {
               ]),
               const SizedBox(height: 3),
               const Text('Hareke veya şedde kontrolü için kelimeye dokunun. Bu notlar el ile işaretlenir; ses modeli telaffuz doğruluğunu kanıtlamaz.',
-                style: TextStyle(fontSize: 10, color: Colors.black54), textAlign: TextAlign.center),
+                style: TextStyle(fontSize: 12), textAlign: TextAlign.center),
             ],
           ),
         ),
