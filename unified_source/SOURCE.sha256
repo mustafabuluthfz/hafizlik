@@ -1,4 +1,4 @@
-725659983d67b6ab26002d383bee2274b7825d931052fd046decab7668154d34  ./android/app/build.gradle.kts
+48830bb07560a577096056eedbc15b99a7bfbed8e611adb3b98d807307285fd0  ./android/app/build.gradle.kts
 30b0832ed8b92dfbd6ae2abfa939ccf26333d37600056b1572bd4a397a18a74b  ./android/app/src/debug/AndroidManifest.xml
 167f819c149102cd47c43d6b083069209b5fc2a02a4eb7714591aa1605dd99d0  ./android/app/src/main/AndroidManifest.xml
 0e040c7112b4e2f1da69e053f27bb7b9a2fa2d68e27672ccced644d45b77811d  ./android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
@@ -170,7 +170,7 @@ f49fe4f71a92332e1ee94e85882fff0ff600513e88f0ee3e412b9f26ac6b6d90  ./lib/ortak/il
 034e9c5aa97994638854b2698e838a5c95d4b6a027c88b6df8fc61fda9d2f71c  ./lib/ortak/islimi_desen.dart
 d883b9e7f1ff4cb512d4f8023375a0c6ad067fd049a3c91ec3d7879d9b7b36c3  ./lib/ortak/mushaf.dart
 9296b73d8b8739ce46d1129843becac310684d38fdbbfea85c795522604796fa  ./lib/ortak/tema.dart
-7d7d6d720fbba93783f6518425376e724f9d269cb37cea16748c6f14a71a521d  ./lib/ortak/uygulama.dart
+3b8330496d704e85ebcf25fa1665fa9e29803b20335497bfa7a791a89831bc82  ./lib/ortak/uygulama.dart
 bc84c6e980c6f5a36d90ad1ac8d15e18043a6a2bcb8453b8cf2f47a8e3f0b3a3  ./lib/ses/hoca_dinleti_paneli.dart
 4d6c921564a6e596a21400e8841674f182c92b9cf4c9c896692c5f8ba184879d  ./lib/ses/indirme_yoneticisi.dart
 4b9d5fd363eae5bda19c377af6f25d8f8392cd52102bd64e3e284c3957cbd003  ./lib/ses/okuyucu.dart
@@ -185,7 +185,7 @@ f4bbc71b2750272ef953bb89b890235f045259c273d8a010dbd7d1001f42a79e  ./lib/zikir/zi
 20fdcfb2cbe4a80bccaac443bdc375b53550f73b07c73bac1781029043b6ae91  ./licenses/THIRD_PARTY_NOTICES.md
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  ./licenses/sherpa-onnx-Apache-2.0.txt
 4863fa2bdf12841433537bbf01d88a3b92ef39b2c766cf069ea47efbc1d8ec7b  ./pubspec.lock
-1ac5845ffa0af679bf6c4b964537df67d56887551123952a64598a4a05e09162  ./pubspec.yaml
+5ae97891a3bc059e1e812d5f32dd2c344fd790d644fe072b8091533a1ca83554  ./pubspec.yaml
 d7c0e34f2cbcbb7cbcd581c9a1bec2672c2ee81b22e4d56f14046ea651d60e37  ./test/ana_ekran_widget_test.dart
 30bd767f09a0c393e448a0b0ee2deae2d1ce580b22ab73ddd30358b118ee03b3  ./test/cezeri_test.dart
 5a26718fff8b5795515c8394047abca9bff9a6447f994441f5fdf1208cda29c1  ./test/ders_takip_test.dart

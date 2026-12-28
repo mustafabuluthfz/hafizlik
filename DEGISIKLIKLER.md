@@ -1,3 +1,7 @@
+# 2.12.1
+
+- Uygulamanın telefondaki adı "Mushaf Yoldaşım" oldu.
+
 # 2.12.0 - Hareke ve tecvid dinleme
 
 - Ders sonunda hareke farkları (üstün, esre, ötre) ile kalkale, gunne, ihfâ ve med eksikleri de gösterilir. Model Apache-2.0 lisanslıdır.

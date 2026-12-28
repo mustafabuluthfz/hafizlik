@@ -33,8 +33,7 @@ android {
         // telefondaki asıl uygulamaya ve kayıtlarına dokunmaz.
         val testSurumu = System.getenv("TEST_SURUMU") == "1"
         if (testSurumu) applicationIdSuffix = ".test"
-        manifestPlaceholders["uygulamaAdi"] =
-            if (testSurumu) "Mushaf Yoldaşım Test" else "Mushaf Yoldaşım"
+        manifestPlaceholders["uygulamaAdi"] = "Mushaf Yoldaşım"
     }
 
     testOptions {
