@@ -113,11 +113,24 @@ jobs:
           retention-days: 14
 
       # Test sürümü her seferinde aynı anahtarla imzalansın ki üzerine kurulabilsin.
+      # Anahtar sürümler arasında aynı kalmazsa telefon güncellemeyi reddeder.
       - name: Test imza anahtarı
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: test-anahtari-v1
+          path: ~/test-imza
+          key: test-anahtari-v2
+
+      - name: Anahtar yoksa üret
+        run: |
+          mkdir -p ~/test-imza
+          if [ ! -f ~/test-imza/debug.keystore ]; then
+            echo "::warning::Yeni test anahtarı üretildi; önceki test sürümünün üzerine kurulamaz."
+            keytool -genkeypair -keystore ~/test-imza/debug.keystore -storetype PKCS12 \
+              -storepass android -keypass android -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10950 -dname 'CN=Mushaf Yoldasim Test'
+          fi
+          echo "ANDROID_USER_HOME=$HOME/test-imza" >> "$GITHUB_ENV"
+          keytool -list -keystore ~/test-imza/debug.keystore -storepass android | grep -i sha | sed 's/^/IMZA /'
 
       - name: Test APK derle
         working-directory: proje
